@@ -7,11 +7,13 @@ import {
   ShoppingCart,
   Users,
   ChartNoAxesCombined,
+  FileText,
   Menu,
   X,
   LogOut,
   Store,
 } from "lucide-react";
+
 
 const menuItems = [
   { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
@@ -19,7 +21,9 @@ const menuItems = [
   { name: "Orders", path: "/admin/orders", icon: ShoppingCart },
   { name: "Customers", path: "/admin/customers", icon: Users },
   { name: "Analytics", path: "/admin/analytics", icon: ChartNoAxesCombined },
+  { name: "Reports", path: "/admin/reports", icon: FileText },
 ];
+
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
