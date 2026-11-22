@@ -2,6 +2,7 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
+const Notification = require("../models/Notification");
 
 const SHIPPING_FEE = 500;
 
@@ -46,6 +47,7 @@ const createOrder = async (req, res) => {
 
     let createdOrder;
 
+    // Create order and update stock inside transaction
     await session.withTransaction(async () => {
       const orderItems = [];
       let itemsPrice = 0;
@@ -130,6 +132,24 @@ const createOrder = async (req, res) => {
 
       createdOrder = order[0];
     });
+
+    // Create admin notification after successful order creation
+    try {
+      await Notification.create({
+        title: "New Order Received",
+        message: `${createdOrder.customerName} placed a new order worth Rs. ${createdOrder.totalPrice.toLocaleString(
+          "en-LK"
+        )}.`,
+        type: "New Order",
+        order: createdOrder._id,
+      });
+    } catch (notificationError) {
+      // Notification failure should not affect the successful order
+      console.error(
+        "Notification creation error:",
+        notificationError
+      );
+    }
 
     return res.status(201).json({
       message: "Order placed successfully!",
