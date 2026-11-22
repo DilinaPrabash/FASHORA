@@ -25,6 +25,8 @@ import AdminLayout from "./components/AdminLayout";
 import AdminOrders from "./pages/AdminOrders";
 import AdminCustomers from "./pages/AdminCustomers";
 import AdminReports from "./pages/AdminReports";
+import AdminAnalytics from "./pages/AdminAnalytics";
+
 
 
 function HomePage() {
@@ -52,6 +54,7 @@ export default function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
 
           {/* Customer Protected Routes */}
           <Route element={<ProtectedRoute />}>
@@ -66,6 +69,7 @@ export default function App() {
               <Route path="products" element={<AdminProducts />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="customers" element={<AdminCustomers />} />
+               <Route path="analytics" element={<AdminAnalytics />} />
               <Route path="reports" element={<AdminReports />} />
             </Route>
           </Route>
