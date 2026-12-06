@@ -26,6 +26,7 @@ import AdminOrders from "./pages/AdminOrders";
 import AdminCustomers from "./pages/AdminCustomers";
 import AdminReports from "./pages/AdminReports";
 import AdminAnalytics from "./pages/AdminAnalytics";
+import AIFashionStylist from "./pages/AIFashionStylist";
 
 
 
@@ -55,6 +56,9 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
           <Route path="analytics" element={<AdminAnalytics />} />
+
+          {/* Public AI Stylist Route */}
+          <Route path="/ai-stylist" element={<AIFashionStylist />} />
 
           {/* Customer Protected Routes */}
           <Route element={<ProtectedRoute />}>

@@ -99,6 +99,14 @@ export default function Navbar() {
           <Link to="/collections" className="hover:text-[#d6bd91] transition">
             Collections
           </Link>
+
+          {/* AI Fashion Stylist */}
+          <Link
+            to="/ai-stylist"
+            className="text-[#d6bd91] hover:text-white transition font-medium"
+          >
+            AI Stylist ✨
+          </Link>
         </div>
 
         {/* Navbar Icons */}
@@ -134,6 +142,7 @@ export default function Navbar() {
                 </Link>
               )}
 
+              {/* User Account */}
               <div className="hidden sm:flex items-center gap-2 text-sm">
                 <User size={18} className="text-[#d6bd91]" />
                 <span className="text-gray-200">
@@ -141,6 +150,7 @@ export default function Navbar() {
                 </span>
               </div>
 
+              {/* Logout */}
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 text-sm text-gray-300 hover:text-[#d6bd91] transition"
