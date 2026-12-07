@@ -1,12 +1,30 @@
 
 const Product = require("../models/Product");
 
+// Convert comma-separated values or arrays into clean arrays
+const normalizeArray = (value) => {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item).trim())
+      .filter(Boolean);
+  }
+
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  return [];
+};
+
 // Get available products (Customer)
 const getProducts = async (req, res) => {
   try {
-    const products = await Product.find({ isAvailable: true }).sort({
-      createdAt: -1,
-    });
+    const products = await Product.find({
+      isAvailable: true,
+    }).sort({ createdAt: -1 });
 
     res.status(200).json(products);
   } catch (error) {
@@ -20,7 +38,9 @@ const getProducts = async (req, res) => {
 // Get all products (Admin)
 const getAdminProducts = async (req, res) => {
   try {
-    const products = await Product.find().sort({ createdAt: -1 });
+    const products = await Product.find().sort({
+      createdAt: -1,
+    });
 
     res.status(200).json(products);
   } catch (error) {
@@ -61,6 +81,11 @@ const createProduct = async (req, res) => {
       description,
       sizes,
       stock,
+      colors,
+      styles,
+      occasions,
+      materials,
+      gender,
     } = req.body;
 
     const product = await Product.create({
@@ -69,8 +94,13 @@ const createProduct = async (req, res) => {
       price,
       image,
       description,
-      sizes,
+      sizes: normalizeArray(sizes),
       stock,
+      colors: normalizeArray(colors),
+      styles: normalizeArray(styles),
+      occasions: normalizeArray(occasions),
+      materials: normalizeArray(materials),
+      gender: gender || "Unisex",
       isAvailable: Number(stock) > 0,
     });
 
@@ -91,8 +121,31 @@ const updateProduct = async (req, res) => {
   try {
     const updates = { ...req.body };
 
+    // Normalize array fields only when provided
+    const arrayFields = [
+      "sizes",
+      "colors",
+      "styles",
+      "occasions",
+      "materials",
+    ];
+
+    arrayFields.forEach((field) => {
+      if (updates[field] !== undefined) {
+        updates[field] = normalizeArray(updates[field]);
+      }
+    });
+
+    // Update stock availability
     if (updates.stock !== undefined) {
       updates.stock = Number(updates.stock);
+
+      if (!Number.isFinite(updates.stock) || updates.stock < 0) {
+        return res.status(400).json({
+          message: "Stock must be a valid non-negative number.",
+        });
+      }
+
       updates.isAvailable = updates.stock > 0;
     }
 
@@ -126,7 +179,9 @@ const updateProduct = async (req, res) => {
 // Delete product (Admin)
 const deleteProduct = async (req, res) => {
   try {
-    const product = await Product.findByIdAndDelete(req.params.id);
+    const product = await Product.findByIdAndDelete(
+      req.params.id
+    );
 
     if (!product) {
       return res.status(404).json({

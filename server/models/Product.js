@@ -29,6 +29,34 @@ const productSchema = new mongoose.Schema(
     description: {
       type: String,
       required: true,
+      trim: true,
+    },
+
+    // AI Fashion Stylist attributes
+    colors: {
+      type: [String],
+      default: [],
+    },
+
+    styles: {
+      type: [String],
+      default: [],
+    },
+
+    occasions: {
+      type: [String],
+      default: [],
+    },
+
+    materials: {
+      type: [String],
+      default: [],
+    },
+
+    gender: {
+      type: String,
+      enum: ["Women", "Men", "Unisex"],
+      default: "Unisex",
     },
 
     sizes: {
@@ -53,7 +81,7 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Automatically update availability based on stock.
+// Automatically update availability based on stock
 productSchema.pre("save", function () {
   this.isAvailable = this.stock > 0;
 });

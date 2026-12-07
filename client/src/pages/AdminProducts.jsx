@@ -21,7 +21,18 @@ const initialForm = {
   description: "",
   sizes: "S, M, L, XL",
   stock: "",
+  colors: "",
+  styles: "",
+  occasions: "",
+  materials: "",
+  gender: "Unisex",
 };
+
+const parseCommaSeparated = (value) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -106,6 +117,24 @@ export default function AdminProducts() {
         ? product.sizes.join(", ")
         : "",
       stock: product.stock ?? 0,
+
+      colors: Array.isArray(product.colors)
+        ? product.colors.join(", ")
+        : "",
+
+      styles: Array.isArray(product.styles)
+        ? product.styles.join(", ")
+        : "",
+
+      occasions: Array.isArray(product.occasions)
+        ? product.occasions.join(", ")
+        : "",
+
+      materials: Array.isArray(product.materials)
+        ? product.materials.join(", ")
+        : "",
+
+      gender: product.gender || "Unisex",
     });
 
     setPreviewUrl(product.image || "");
@@ -200,33 +229,35 @@ export default function AdminProducts() {
 
     setUploadingImage(true);
 
-    const imageFormData = new FormData();
-    imageFormData.append("image", selectedImage);
+    try {
+      const imageFormData = new FormData();
+      imageFormData.append("image", selectedImage);
 
-    const response = await fetch(
-      `${API_URL}/products/upload-image`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: imageFormData,
+      const response = await fetch(
+        `${API_URL}/products/upload-image`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: imageFormData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Image upload failed");
       }
-    );
 
-    const data = await response.json();
+      if (!data.imageUrl) {
+        throw new Error("Image URL was not returned by the server.");
+      }
 
-    if (!response.ok) {
-      throw new Error(data.message || "Image upload failed");
+      return data.imageUrl;
+    } finally {
+      setUploadingImage(false);
     }
-
-    if (!data.imageUrl) {
-      throw new Error("Image URL was not returned by the server.");
-    }
-
-    setUploadingImage(false);
-
-    return data.imageUrl;
   };
 
   // Add or Update Product
@@ -269,11 +300,17 @@ export default function AdminProducts() {
         price: Number(formData.price),
         image: imageUrl,
         description: formData.description.trim(),
-        sizes: formData.sizes
-          .split(",")
-          .map((size) => size.trim())
-          .filter(Boolean),
+
+        sizes: parseCommaSeparated(formData.sizes),
+
         stock: Number(formData.stock),
+
+        colors: parseCommaSeparated(formData.colors),
+        styles: parseCommaSeparated(formData.styles),
+        occasions: parseCommaSeparated(formData.occasions),
+        materials: parseCommaSeparated(formData.materials),
+
+        gender: formData.gender,
       };
 
       // Update existing product or create new product
@@ -606,6 +643,25 @@ export default function AdminProducts() {
                   </select>
                 </div>
 
+                {/* Gender */}
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Gender *
+                  </label>
+
+                  <select
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                  >
+                    <option value="Women">Women</option>
+                    <option value="Men">Men</option>
+                    <option value="Unisex">Unisex</option>
+                  </select>
+                </div>
+
                 {/* Price */}
                 <div>
                   <label className="mb-2 block text-sm text-gray-300">
@@ -621,6 +677,25 @@ export default function AdminProducts() {
                     min="0"
                     step="0.01"
                     placeholder="8500"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                  />
+                </div>
+
+                {/* Stock */}
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Stock Quantity *
+                  </label>
+
+                  <input
+                    type="number"
+                    name="stock"
+                    value={formData.stock}
+                    onChange={handleInputChange}
+                    required
+                    min="0"
+                    step="1"
+                    placeholder="20"
                     className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
                   />
                 </div>
@@ -730,23 +805,84 @@ export default function AdminProducts() {
                   </p>
                 </div>
 
-                {/* Stock */}
+                {/* Colors */}
                 <div>
                   <label className="mb-2 block text-sm text-gray-300">
-                    Stock Quantity *
+                    Colors
                   </label>
 
                   <input
-                    type="number"
-                    name="stock"
-                    value={formData.stock}
+                    type="text"
+                    name="colors"
+                    value={formData.colors}
                     onChange={handleInputChange}
-                    required
-                    min="0"
-                    step="1"
-                    placeholder="20"
+                    placeholder="Beige, Black, Burgundy"
                     className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
                   />
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Separate colors using commas.
+                  </p>
+                </div>
+
+                {/* Styles */}
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Styles
+                  </label>
+
+                  <input
+                    type="text"
+                    name="styles"
+                    value={formData.styles}
+                    onChange={handleInputChange}
+                    placeholder="Casual, Formal, Minimalist"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                  />
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Separate styles using commas.
+                  </p>
+                </div>
+
+                {/* Occasions */}
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Occasions
+                  </label>
+
+                  <input
+                    type="text"
+                    name="occasions"
+                    value={formData.occasions}
+                    onChange={handleInputChange}
+                    placeholder="Office, Party, Date Night"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                  />
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Separate occasions using commas.
+                  </p>
+                </div>
+
+                {/* Materials */}
+                <div className="sm:col-span-2">
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Materials
+                  </label>
+
+                  <input
+                    type="text"
+                    name="materials"
+                    value={formData.materials}
+                    onChange={handleInputChange}
+                    placeholder="Cotton, Linen, Denim"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                  />
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Separate materials using commas.
+                  </p>
                 </div>
               </div>
 
