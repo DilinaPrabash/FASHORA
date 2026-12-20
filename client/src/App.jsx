@@ -15,6 +15,7 @@ import Products from "./pages/Products";
 import Collections from "./pages/Collections";
 import ProductDetails from "./pages/ProductDetails";
 import Cart from "./pages/Cart";
+import Wishlist from "./pages/Wishlist";
 import Checkout from "./pages/Checkout";
 import MyOrders from "./pages/MyOrders";
 import Register from "./pages/Register";
@@ -27,8 +28,6 @@ import AdminCustomers from "./pages/AdminCustomers";
 import AdminReports from "./pages/AdminReports";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AIFashionStylist from "./pages/AIFashionStylist";
-
-
 
 function HomePage() {
   return (
@@ -55,7 +54,6 @@ export default function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
-          <Route path="analytics" element={<AdminAnalytics />} />
 
           {/* Public AI Stylist Route */}
           <Route path="/ai-stylist" element={<AIFashionStylist />} />
@@ -64,16 +62,17 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/my-orders" element={<MyOrders />} />
+            <Route path="/wishlist" element={<Wishlist />} />
           </Route>
 
-        {/* Admin Protected Routes */}
+          {/* Admin Protected Routes */}
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="products" element={<AdminProducts />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="customers" element={<AdminCustomers />} />
-               <Route path="analytics" element={<AdminAnalytics />} />
+              <Route path="analytics" element={<AdminAnalytics />} />
               <Route path="reports" element={<AdminReports />} />
             </Route>
           </Route>

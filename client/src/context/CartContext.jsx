@@ -9,6 +9,8 @@ import {
 const CartContext = createContext();
 
 const CART_KEY = "fashora-cart";
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 // Get a consistent variant identity
 const getColor = (item) => item.selectedColor || "";
@@ -25,12 +27,151 @@ export function CartProvider({ children }) {
     }
   });
 
+  const [wishlist, setWishlist] = useState([]);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+
+  // Get authentication token
+  const getToken = () => localStorage.getItem("token");
+
   // Save cart whenever it changes
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(cartItems));
   }, [cartItems]);
 
-  // Add product
+  // Fetch wishlist from backend
+  const fetchWishlist = async () => {
+    const token = getToken();
+
+    if (!token) {
+      setWishlist([]);
+      return;
+    }
+
+    try {
+      setWishlistLoading(true);
+
+      const response = await fetch(`${API_URL}/wishlist`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load wishlist");
+      }
+
+      setWishlist(data.wishlist || []);
+    } catch (error) {
+      console.error("Wishlist loading error:", error);
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  // Load wishlist when provider mounts
+  useEffect(() => {
+    if (getToken()) {
+      fetchWishlist();
+    }
+  }, []);
+
+  // Add product to wishlist
+  const addToWishlist = async (productId) => {
+    const token = getToken();
+
+    if (!token) {
+      return {
+        success: false,
+        message: "Please login to add products to your wishlist.",
+      };
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/wishlist/add`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ productId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to add to wishlist");
+      }
+
+      await fetchWishlist();
+
+      return {
+        success: true,
+        message: data.message || "Added to wishlist!",
+      };
+    } catch (error) {
+      console.error("Add wishlist error:", error);
+
+      return {
+        success: false,
+        message: error.message || "Failed to add to wishlist.",
+      };
+    }
+  };
+
+  // Remove product from wishlist
+  const removeFromWishlist = async (productId) => {
+    const token = getToken();
+
+    if (!token) {
+      return {
+        success: false,
+        message: "Please login first.",
+      };
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/wishlist/${productId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to remove product");
+      }
+
+      await fetchWishlist();
+
+      return {
+        success: true,
+        message: data.message || "Removed from wishlist!",
+      };
+    } catch (error) {
+      console.error("Remove wishlist error:", error);
+
+      return {
+        success: false,
+        message: error.message || "Failed to remove product.",
+      };
+    }
+  };
+
+  // Check whether product is in wishlist
+  const isInWishlist = (productId) => {
+    return wishlist.some(
+      (item) => (item._id || item.id) === productId
+    );
+  };
+
+  // Add product to cart
   const addToCart = (product) => {
     const stock = Number(product.stock);
     const requestedQuantity = Number(product.quantity);
@@ -95,7 +236,7 @@ export function CartProvider({ children }) {
     };
   };
 
-  // Remove product
+  // Remove product from cart
   const removeFromCart = (
     productId,
     selectedColor = "",
@@ -174,6 +315,14 @@ export function CartProvider({ children }) {
         clearCart,
         cartCount,
         cartTotal,
+
+        // Wishlist
+        wishlist,
+        wishlistLoading,
+        fetchWishlist,
+        addToWishlist,
+        removeFromWishlist,
+        isInWishlist,
       }}
     >
       {children}

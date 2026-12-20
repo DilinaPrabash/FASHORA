@@ -5,7 +5,9 @@ import {
   Search,
   SlidersHorizontal,
   ShoppingBag,
+  Heart,
 } from "lucide-react";
+import { useCart } from "../context/CartContext";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -14,6 +16,13 @@ const categories = ["All", "Women", "Men", "Shoes", "Accessories"];
 
 export default function Products() {
   const [searchParams] = useSearchParams();
+
+  const {
+    wishlist,
+    addToWishlist,
+    removeFromWishlist,
+    isInWishlist,
+  } = useCart();
 
   const categoryFromUrl = searchParams.get("category");
 
@@ -29,8 +38,10 @@ export default function Products() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [wishlistMessage, setWishlistMessage] = useState("");
+  const [processingId, setProcessingId] = useState(null);
 
-  // Fetch products from MongoDB through backend API
+  // Fetch products
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -83,6 +94,28 @@ export default function Products() {
     return result;
   }, [products, selectedCategory, search, sort]);
 
+  // Toggle wishlist
+  const handleWishlist = async (productId) => {
+    if (processingId) return;
+
+    setProcessingId(productId);
+    setWishlistMessage("");
+
+    const alreadySaved = isInWishlist(productId);
+
+    const result = alreadySaved
+      ? await removeFromWishlist(productId)
+      : await addToWishlist(productId);
+
+    setWishlistMessage(result.message);
+
+    if (result.success) {
+      setTimeout(() => setWishlistMessage(""), 2500);
+    }
+
+    setProcessingId(null);
+  };
+
   return (
     <main className="min-h-screen bg-[#0b0b0b] text-white px-6 md:px-10 py-16">
       <div className="max-w-7xl mx-auto">
@@ -103,6 +136,15 @@ export default function Products() {
             Discover pieces that define your personal style.
           </p>
         </div>
+
+        {/* Wishlist Message */}
+        {wishlistMessage && (
+          <div className="text-center mb-6">
+            <p className="text-[#d6bd91] text-sm">
+              {wishlistMessage}
+            </p>
+          </div>
+        )}
 
         {/* Search and Sorting */}
         <div className="flex flex-col md:flex-row gap-5 justify-between mb-10">
@@ -194,52 +236,78 @@ export default function Products() {
 
             {filteredProducts.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
-                {filteredProducts.map((product) => (
-                  <div key={product._id} className="group">
+                {filteredProducts.map((product) => {
+                  const saved = isInWishlist(product._id);
 
-                    {/* Product Image */}
-                    <div className="relative h-[360px] overflow-hidden bg-[#171717]">
-                      <Link to={`/products/${product._id}`}>
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          loading="lazy"
-                          className="w-full h-full object-cover transition duration-700 group-hover:scale-110"
-                        />
-                      </Link>
+                  return (
+                    <div key={product._id} className="group">
 
-                      {/* View Product */}
-                      <Link
-                        to={`/products/${product._id}`}
-                        className="absolute bottom-0 left-0 right-0 bg-[#d6bd91] text-black py-4 flex items-center justify-center gap-2 text-xs uppercase tracking-widest translate-y-full group-hover:translate-y-0 transition duration-300"
-                      >
-                        <ShoppingBag size={16} />
-                        View Product
-                      </Link>
+                      {/* Product Image */}
+                      <div className="relative h-[360px] overflow-hidden bg-[#171717]">
+                        <Link to={`/products/${product._id}`}>
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            loading="lazy"
+                            className="w-full h-full object-cover transition duration-700 group-hover:scale-110"
+                          />
+                        </Link>
+
+                        {/* Wishlist Heart Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleWishlist(product._id)}
+                          disabled={processingId === product._id}
+                          aria-label={
+                            saved
+                              ? "Remove from wishlist"
+                              : "Add to wishlist"
+                          }
+                          className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-black/70 backdrop-blur-sm flex items-center justify-center border border-white/10 hover:border-[#d6bd91] transition disabled:opacity-50"
+                        >
+                          <Heart
+                            size={20}
+                            className={
+                              saved
+                                ? "fill-red-500 text-red-500"
+                                : "text-white hover:text-red-400"
+                            }
+                          />
+                        </button>
+
+                        {/* View Product */}
+                        <Link
+                          to={`/products/${product._id}`}
+                          className="absolute bottom-0 left-0 right-0 bg-[#d6bd91] text-black py-4 flex items-center justify-center gap-2 text-xs uppercase tracking-widest translate-y-full group-hover:translate-y-0 transition duration-300"
+                        >
+                          <ShoppingBag size={16} />
+                          View Product
+                        </Link>
+                      </div>
+
+                      {/* Product Details */}
+                      <div className="pt-5">
+                        <p className="text-gray-500 text-xs mb-2">
+                          {product.category}
+                        </p>
+
+                        <h3 className="font-['Cormorant_Garamond'] text-2xl">
+                          {product.name}
+                        </h3>
+
+                        <p className="text-[#d6bd91] mt-2 text-sm">
+                          LKR {product.price.toLocaleString("en-LK")}
+                        </p>
+
+                        <p className="text-gray-500 text-xs mt-2">
+                          {product.stock > 0
+                            ? `${product.stock} items available`
+                            : "Out of Stock"}
+                        </p>
+                      </div>
                     </div>
-
-                    {/* Product Details */}
-                    <div className="pt-5">
-                      <p className="text-gray-500 text-xs mb-2">
-                        {product.category}
-                      </p>
-
-                      <h3 className="font-['Cormorant_Garamond'] text-2xl">
-                        {product.name}
-                      </h3>
-
-                      <p className="text-[#d6bd91] mt-2 text-sm">
-                        LKR {product.price.toLocaleString("en-LK")}
-                      </p>
-
-                      <p className="text-gray-500 text-xs mt-2">
-                        {product.stock > 0
-                          ? `${product.stock} items available`
-                          : "Out of Stock"}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-24">

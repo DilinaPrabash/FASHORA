@@ -7,6 +7,7 @@ import {
   Menu,
   LogOut,
   Package,
+  Heart,
 } from "lucide-react";
 
 import {
@@ -18,13 +19,14 @@ import {
 import { useCart } from "../context/CartContext";
 
 export default function Navbar() {
-  const { cartCount } = useCart();
+  const { cartCount, wishlist, fetchWishlist } = useCart();
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const [user, setUser] = useState(null);
 
+  // Check logged-in user and fetch wishlist
   useEffect(() => {
     const token = localStorage.getItem("token");
     const savedUser = localStorage.getItem("user");
@@ -32,13 +34,15 @@ export default function Navbar() {
     if (token && savedUser) {
       try {
         setUser(JSON.parse(savedUser));
+        fetchWishlist();
       } catch (error) {
         setUser(null);
       }
     } else {
       setUser(null);
     }
-  }, [location]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -47,6 +51,8 @@ export default function Navbar() {
     setUser(null);
     navigate("/");
   };
+
+  const wishlistCount = wishlist?.length || 0;
 
   return (
     <header className="w-full bg-[#0b0b0b] border-b border-white/10">
@@ -100,7 +106,6 @@ export default function Navbar() {
             Collections
           </Link>
 
-          {/* AI Fashion Stylist */}
           <Link
             to="/ai-stylist"
             className="text-[#d6bd91] hover:text-white transition font-medium"
@@ -113,7 +118,10 @@ export default function Navbar() {
         <div className="flex items-center gap-5 text-white">
 
           {/* Search */}
-          <button className="hover:text-[#d6bd91]" aria-label="Search">
+          <button
+            className="hover:text-[#d6bd91]"
+            aria-label="Search"
+          >
             <Search size={20} />
           </button>
 
@@ -174,6 +182,24 @@ export default function Navbar() {
                 Register
               </Link>
             </div>
+          )}
+
+          {/* Wishlist */}
+          {user?.role === "customer" && (
+            <Link
+              to="/wishlist"
+              className="hover:text-[#d6bd91] relative transition"
+              aria-label={`Wishlist with ${wishlistCount} items`}
+              title="Wishlist"
+            >
+              <Heart size={20} />
+
+              {wishlistCount > 0 && (
+                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
           )}
 
           {/* Shopping Cart */}
