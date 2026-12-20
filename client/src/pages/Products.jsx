@@ -6,6 +6,8 @@ import {
   SlidersHorizontal,
   ShoppingBag,
   Heart,
+  X,
+  RotateCcw,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
 
@@ -33,8 +35,17 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [selectedCategory, setSelectedCategory] =
     useState(initialCategory);
+
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
+
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [selectedColor, setSelectedColor] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
+
+  // Filters are visible when the page first loads
+  const [showFilters, setShowFilters] = useState(true);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,6 +66,11 @@ export default function Products() {
         }
 
         const data = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid product data received.");
+        }
+
         setProducts(data);
       } catch (err) {
         setError(err.message || "Something went wrong.");
@@ -71,28 +87,115 @@ export default function Products() {
     setSelectedCategory(initialCategory);
   }, [initialCategory]);
 
+  // Get available colors
+  const availableColors = useMemo(() => {
+    const colors = products.flatMap((product) => [
+      ...(Array.isArray(product.colors) ? product.colors : []),
+      ...(Array.isArray(product.variants)
+        ? product.variants.map((variant) => variant.color)
+        : []),
+    ]);
+
+    return [
+      ...new Set(
+        colors
+          .filter(Boolean)
+          .map((color) => String(color).trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
   // Filter and sort products
   const filteredProducts = useMemo(() => {
     let result = products.filter((product) => {
+      const productName = String(product.name || "").toLowerCase();
+      const description = String(product.description || "").toLowerCase();
+      const searchTerm = search.trim().toLowerCase();
+
       const matchesCategory =
         selectedCategory === "All" ||
         product.category === selectedCategory;
 
-      const matchesSearch = product.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      const matchesSearch =
+        productName.includes(searchTerm) ||
+        description.includes(searchTerm);
 
-      return matchesCategory && matchesSearch;
+      const price = Number(product.price) || 0;
+
+      const matchesMinPrice =
+        minPrice === "" || price >= Number(minPrice);
+
+      const matchesMaxPrice =
+        maxPrice === "" || price <= Number(maxPrice);
+
+      const productColors = [
+        ...(Array.isArray(product.colors) ? product.colors : []),
+        ...(Array.isArray(product.variants)
+          ? product.variants.map((variant) => variant.color)
+          : []),
+      ].map((color) => String(color || "").trim().toLowerCase());
+
+      const matchesColor =
+        !selectedColor ||
+        productColors.includes(selectedColor.trim().toLowerCase());
+
+      const matchesStock =
+        !inStockOnly ||
+        (Number(product.stock) > 0 && product.isAvailable !== false);
+
+      return (
+        matchesCategory &&
+        matchesSearch &&
+        matchesMinPrice &&
+        matchesMaxPrice &&
+        matchesColor &&
+        matchesStock
+      );
     });
 
     if (sort === "low") {
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => Number(a.price) - Number(b.price));
     } else if (sort === "high") {
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => Number(b.price) - Number(a.price));
+    } else if (sort === "newest") {
+      result.sort(
+        (a, b) =>
+          new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+      );
     }
 
     return result;
-  }, [products, selectedCategory, search, sort]);
+  }, [
+    products,
+    selectedCategory,
+    search,
+    sort,
+    minPrice,
+    maxPrice,
+    selectedColor,
+    inStockOnly,
+  ]);
+
+  // Clear filters
+  const clearFilters = () => {
+    setSearch("");
+    setSelectedCategory("All");
+    setSort("default");
+    setMinPrice("");
+    setMaxPrice("");
+    setSelectedColor("");
+    setInStockOnly(false);
+  };
+
+  const hasActiveFilters =
+    search !== "" ||
+    selectedCategory !== "All" ||
+    sort !== "default" ||
+    minPrice !== "" ||
+    maxPrice !== "" ||
+    selectedColor !== "" ||
+    inStockOnly;
 
   // Toggle wishlist
   const handleWishlist = async (productId) => {
@@ -101,19 +204,25 @@ export default function Products() {
     setProcessingId(productId);
     setWishlistMessage("");
 
-    const alreadySaved = isInWishlist(productId);
+    try {
+      const alreadySaved = isInWishlist(productId);
 
-    const result = alreadySaved
-      ? await removeFromWishlist(productId)
-      : await addToWishlist(productId);
+      const result = alreadySaved
+        ? await removeFromWishlist(productId)
+        : await addToWishlist(productId);
 
-    setWishlistMessage(result.message);
+      setWishlistMessage(
+        result?.message || "Something went wrong."
+      );
 
-    if (result.success) {
-      setTimeout(() => setWishlistMessage(""), 2500);
+      if (result?.success) {
+        setTimeout(() => setWishlistMessage(""), 2500);
+      }
+    } catch (err) {
+      setWishlistMessage("Unable to update wishlist.");
+    } finally {
+      setProcessingId(null);
     }
-
-    setProcessingId(null);
   };
 
   return (
@@ -147,7 +256,9 @@ export default function Products() {
         )}
 
         {/* Search and Sorting */}
-        <div className="flex flex-col md:flex-row gap-5 justify-between mb-10">
+        <div className="flex flex-col md:flex-row gap-5 justify-between mb-8">
+
+          {/* Search */}
           <div className="relative w-full md:max-w-sm">
             <Search
               size={18}
@@ -159,10 +270,21 @@ export default function Products() {
               placeholder="Search products..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-[#151515] border border-white/10 pl-12 pr-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+              className="w-full bg-[#151515] border border-white/10 pl-12 pr-10 py-3 text-sm outline-none focus:border-[#d6bd91] transition"
             />
+
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                aria-label="Clear search"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
 
+          {/* Sort */}
           <div className="flex items-center gap-3">
             <SlidersHorizontal
               size={18}
@@ -172,17 +294,18 @@ export default function Products() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="bg-[#151515] border border-white/10 px-4 py-3 text-sm outline-none"
+              className="bg-[#151515] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
             >
               <option value="default">Default Sorting</option>
               <option value="low">Price: Low to High</option>
               <option value="high">Price: High to Low</option>
+              <option value="newest">Newest Arrivals</option>
             </select>
           </div>
         </div>
 
         {/* Category Filters */}
-        <div className="flex flex-wrap gap-3 mb-12">
+        <div className="flex flex-wrap gap-3 mb-8">
           {categories.map((category) => (
             <button
               key={category}
@@ -196,6 +319,106 @@ export default function Products() {
               {category}
             </button>
           ))}
+        </div>
+
+        {/* Advanced Filters */}
+        <div className="mb-10 border border-white/10 bg-[#111111]">
+
+          <button
+            type="button"
+            onClick={() => setShowFilters(!showFilters)}
+            className="w-full flex items-center justify-between px-5 py-4 text-sm hover:text-[#d6bd91] transition"
+          >
+            <span className="flex items-center gap-3">
+              <SlidersHorizontal
+                size={18}
+                className="text-[#d6bd91]"
+              />
+              Advanced Filters
+            </span>
+
+            <span className="text-[#d6bd91] text-xs">
+              {showFilters ? "− Close" : "+ Open"}
+            </span>
+          </button>
+
+          {showFilters && (
+            <div className="border-t border-white/10 p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+              {/* Minimum Price */}
+              <div>
+                <label className="block text-xs text-gray-400 mb-3 uppercase tracking-wider">
+                  Minimum Price (LKR)
+                </label>
+
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Minimum price"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                />
+              </div>
+
+              {/* Maximum Price */}
+              <div>
+                <label className="block text-xs text-gray-400 mb-3 uppercase tracking-wider">
+                  Maximum Price (LKR)
+                </label>
+
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Maximum price"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                />
+              </div>
+
+              {/* Color Filter */}
+              <div>
+                <label className="block text-xs text-gray-400 mb-3 uppercase tracking-wider">
+                  Filter by Color
+                </label>
+
+                <select
+                  value={selectedColor}
+                  onChange={(e) => setSelectedColor(e.target.value)}
+                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                >
+                  <option value="">All Colors</option>
+
+                  {availableColors.map((color) => (
+                    <option key={color} value={color}>
+                      {color}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Stock Filter */}
+              <div>
+                <label className="block text-xs text-gray-400 mb-3 uppercase tracking-wider">
+                  Availability
+                </label>
+
+                <label className="flex items-center gap-3 bg-[#1b1b1b] border border-white/10 px-4 py-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(e) => setInStockOnly(e.target.checked)}
+                    className="accent-[#d6bd91] w-4 h-4"
+                  />
+
+                  <span className="text-sm text-gray-300">
+                    In Stock Only
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Loading State */}
@@ -230,9 +453,21 @@ export default function Products() {
         {/* Products */}
         {!loading && !error && (
           <>
-            <p className="text-gray-400 text-xs mb-6">
-              Showing {filteredProducts.length} products
-            </p>
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+              <p className="text-gray-400 text-xs">
+                Showing {filteredProducts.length} of {products.length} products
+              </p>
+
+              {hasActiveFilters && (
+                <button
+                  onClick={clearFilters}
+                  className="flex items-center gap-2 text-xs text-[#d6bd91] hover:text-white transition"
+                >
+                  <RotateCcw size={14} />
+                  Clear All Filters
+                </button>
+              )}
+            </div>
 
             {filteredProducts.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
@@ -253,7 +488,7 @@ export default function Products() {
                           />
                         </Link>
 
-                        {/* Wishlist Heart Button */}
+                        {/* Wishlist Button */}
                         <button
                           type="button"
                           onClick={() => handleWishlist(product._id)}
@@ -296,11 +531,11 @@ export default function Products() {
                         </h3>
 
                         <p className="text-[#d6bd91] mt-2 text-sm">
-                          LKR {product.price.toLocaleString("en-LK")}
+                          LKR {Number(product.price || 0).toLocaleString("en-LK")}
                         </p>
 
                         <p className="text-gray-500 text-xs mt-2">
-                          {product.stock > 0
+                          {Number(product.stock) > 0 && product.isAvailable !== false
                             ? `${product.stock} items available`
                             : "Out of Stock"}
                         </p>
@@ -316,8 +551,16 @@ export default function Products() {
                 </h3>
 
                 <p className="text-gray-400 text-sm mt-3">
-                  Try another search or category.
+                  Try changing your search or filters.
                 </p>
+
+                <button
+                  onClick={clearFilters}
+                  className="mt-6 inline-flex items-center gap-2 border border-[#d6bd91] text-[#d6bd91] px-6 py-3 text-xs uppercase tracking-widest hover:bg-[#d6bd91] hover:text-black transition"
+                >
+                  <RotateCcw size={14} />
+                  Clear Filters
+                </button>
               </div>
             )}
           </>
