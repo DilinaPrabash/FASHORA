@@ -18,6 +18,7 @@ import Cart from "./pages/Cart";
 import Wishlist from "./pages/Wishlist";
 import Checkout from "./pages/Checkout";
 import MyOrders from "./pages/MyOrders";
+import MyAccount from "./pages/MyAccount";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 
@@ -55,11 +56,12 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
 
-          {/* Public AI Stylist Route */}
+          {/* AI Stylist */}
           <Route path="/ai-stylist" element={<AIFashionStylist />} />
 
           {/* Customer Protected Routes */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/account" element={<MyAccount />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/my-orders" element={<MyOrders />} />
             <Route path="/wishlist" element={<Wishlist />} />

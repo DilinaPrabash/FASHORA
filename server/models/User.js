@@ -29,6 +29,35 @@ const userSchema = new mongoose.Schema(
       default: "customer",
     },
 
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    deliveryAddress: {
+      addressLine: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      city: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      postalCode: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      country: {
+        type: String,
+        trim: true,
+        default: "Sri Lanka",
+      },
+    },
+
     // Wishlist
     wishlist: [
       {
