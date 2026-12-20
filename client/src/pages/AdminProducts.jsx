@@ -34,6 +34,12 @@ const parseCommaSeparated = (value) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const createEmptyVariant = () => ({
+  color: "",
+  size: "",
+  stock: 0,
+});
+
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
@@ -51,6 +57,19 @@ export default function AdminProducts() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
 
+  // Variant inventory
+  const [manageVariants, setManageVariants] = useState(false);
+  const [variantRows, setVariantRows] = useState([]);
+
+  // Colour-specific images
+  const [colorImageRows, setColorImageRows] = useState([]);
+
+  const totalVariantStock = variantRows.reduce(
+    (total, variant) =>
+      total + (Number(variant.stock) || 0),
+    0
+  );
+
   // Fetch all admin products
   const fetchProducts = async () => {
     try {
@@ -59,19 +78,26 @@ export default function AdminProducts() {
 
       const token = localStorage.getItem("token");
 
-      const response = await fetch(`${API_URL}/products/admin/all`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const response = await fetch(
+        `${API_URL}/products/admin/all`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to load products");
+        throw new Error(
+          data.message || "Failed to load products"
+        );
       }
 
-      setProducts(Array.isArray(data) ? data : data.products || []);
+      setProducts(
+        Array.isArray(data) ? data : data.products || []
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -83,7 +109,37 @@ export default function AdminProducts() {
     fetchProducts();
   }, []);
 
-  // Clear image preview
+  // Synchronize image rows with unique variant colours
+  useEffect(() => {
+    const uniqueColors = [
+      ...new Map(
+        variantRows
+          .map((variant) => variant.color.trim())
+          .filter(Boolean)
+          .map((color) => [color.toLowerCase(), color])
+      ).values(),
+    ];
+
+    setColorImageRows((previous) => {
+      return uniqueColors.map((color) => {
+        const existing = previous.find(
+          (item) =>
+            item.color.toLowerCase() === color.toLowerCase()
+        );
+
+        return (
+          existing || {
+            color,
+            image: "",
+            file: null,
+            previewUrl: "",
+          }
+        );
+      });
+    });
+  }, [variantRows]);
+
+  // Clear main image preview
   const clearImagePreview = () => {
     if (previewUrl?.startsWith("blob:")) {
       URL.revokeObjectURL(previewUrl);
@@ -93,11 +149,26 @@ export default function AdminProducts() {
     setSelectedImage(null);
   };
 
+  // Clear colour image previews
+  const clearColorImagePreviews = () => {
+    colorImageRows.forEach((item) => {
+      if (item.previewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    });
+
+    setColorImageRows([]);
+  };
+
   // Open Add Product Modal
   const openAddModal = () => {
     clearImagePreview();
+    clearColorImagePreviews();
+
     setEditingProduct(null);
     setFormData(initialForm);
+    setVariantRows([]);
+    setManageVariants(false);
     setFormError("");
     setShowModal(true);
   };
@@ -105,6 +176,11 @@ export default function AdminProducts() {
   // Open Edit Product Modal
   const openEditModal = (product) => {
     clearImagePreview();
+    clearColorImagePreviews();
+
+    const existingVariants = Array.isArray(product.variants)
+      ? product.variants
+      : [];
 
     setEditingProduct(product);
 
@@ -117,25 +193,40 @@ export default function AdminProducts() {
         ? product.sizes.join(", ")
         : "",
       stock: product.stock ?? 0,
-
       colors: Array.isArray(product.colors)
         ? product.colors.join(", ")
         : "",
-
       styles: Array.isArray(product.styles)
         ? product.styles.join(", ")
         : "",
-
       occasions: Array.isArray(product.occasions)
         ? product.occasions.join(", ")
         : "",
-
       materials: Array.isArray(product.materials)
         ? product.materials.join(", ")
         : "",
-
       gender: product.gender || "Unisex",
     });
+
+    setVariantRows(
+      existingVariants.map((variant) => ({
+        color: variant.color || "",
+        size: variant.size || "",
+        stock: variant.stock ?? 0,
+      }))
+    );
+
+    // Load existing colour images
+    setColorImageRows(
+      (product.colorImages || []).map((item) => ({
+        color: item.color,
+        image: item.image,
+        file: null,
+        previewUrl: item.image,
+      }))
+    );
+
+    setManageVariants(existingVariants.length > 0);
 
     setPreviewUrl(product.image || "");
     setFormError("");
@@ -147,8 +238,12 @@ export default function AdminProducts() {
     if (saving) return;
 
     clearImagePreview();
+    clearColorImagePreviews();
+
     setEditingProduct(null);
     setFormData(initialForm);
+    setVariantRows([]);
+    setManageVariants(false);
     setFormError("");
     setShowModal(false);
   };
@@ -164,17 +259,22 @@ export default function AdminProducts() {
     try {
       const token = localStorage.getItem("token");
 
-      const response = await fetch(`${API_URL}/products/${id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const response = await fetch(
+        `${API_URL}/products/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to delete product");
+        throw new Error(
+          data.message || "Failed to delete product"
+        );
       }
 
       setProducts((prev) =>
@@ -195,7 +295,42 @@ export default function AdminProducts() {
     }));
   };
 
-  // Handle image selection
+  // Enable variant inventory
+  const enableVariantInventory = () => {
+    setManageVariants(true);
+    setVariantRows([createEmptyVariant()]);
+    setFormError("");
+  };
+
+  // Add another variant
+  const addVariantRow = () => {
+    setVariantRows((prev) => [
+      ...prev,
+      createEmptyVariant(),
+    ]);
+
+    setFormError("");
+  };
+
+  // Update a variant
+  const updateVariant = (index, field, value) => {
+    setVariantRows((prev) =>
+      prev.map((variant, i) =>
+        i === index
+          ? { ...variant, [field]: value }
+          : variant
+      )
+    );
+  };
+
+  // Remove a variant
+  const removeVariant = (index) => {
+    setVariantRows((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
+  };
+
+  // Handle main image selection
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
 
@@ -223,41 +358,158 @@ export default function AdminProducts() {
     setPreviewUrl(URL.createObjectURL(file));
   };
 
-  // Upload selected image to Supabase
-  const uploadImage = async (token) => {
-    if (!selectedImage) return null;
+  // Handle colour image selection
+  const handleColorImageChange = (color, file) => {
+    if (!file) return;
 
-    setUploadingImage(true);
+    if (!file.type.startsWith("image/")) {
+      setFormError("Please select a valid colour image.");
+      return;
+    }
 
-    try {
-      const imageFormData = new FormData();
-      imageFormData.append("image", selectedImage);
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError(
+        "Colour image size must be less than 5MB."
+      );
+      return;
+    }
 
-      const response = await fetch(
-        `${API_URL}/products/upload-image`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: imageFormData,
+    setFormError("");
+
+    setColorImageRows((previous) =>
+      previous.map((item) => {
+        if (
+          item.color.toLowerCase() !== color.toLowerCase()
+        ) {
+          return item;
         }
+
+        if (item.previewUrl?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+
+        return {
+          ...item,
+          file,
+          previewUrl: URL.createObjectURL(file),
+        };
+      })
+    );
+  };
+
+  // Upload a single image to Supabase
+  const uploadSingleImage = async (file, token) => {
+    const imageFormData = new FormData();
+
+    imageFormData.append("image", file);
+
+    const response = await fetch(
+      `${API_URL}/products/upload-image`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: imageFormData,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Image upload failed"
+      );
+    }
+
+    if (!data.imageUrl) {
+      throw new Error(
+        "Image URL was not returned by the server."
+      );
+    }
+
+    return data.imageUrl;
+  };
+
+  // Validate variants
+  const validateVariants = () => {
+    if (!manageVariants) return true;
+
+    if (variantRows.length === 0) {
+      setFormError(
+        "Please add at least one product variant."
+      );
+      return false;
+    }
+
+    const combinations = new Set();
+
+    for (let i = 0; i < variantRows.length; i++) {
+      const variant = variantRows[i];
+
+      if (
+        !variant.color.trim() ||
+        !variant.size.trim()
+      ) {
+        setFormError(
+          `Please enter both colour and size for variant ${i + 1}.`
+        );
+        return false;
+      }
+
+      const stock = Number(variant.stock);
+
+      if (!Number.isInteger(stock) || stock < 0) {
+        setFormError(
+          `Variant ${i + 1} stock must be a whole number of 0 or more.`
+        );
+        return false;
+      }
+
+      const combination =
+        `${variant.color.trim().toLowerCase()}-${variant.size.trim().toLowerCase()}`;
+
+      if (combinations.has(combination)) {
+        setFormError(
+          `Duplicate variant found: ${variant.color} / ${variant.size}.`
+        );
+        return false;
+      }
+
+      combinations.add(combination);
+    }
+
+    return true;
+  };
+
+  // Validate colour images
+  const validateColorImages = () => {
+    if (!manageVariants) return true;
+
+    const uniqueColors = [
+      ...new Map(
+        variantRows
+          .map((variant) => variant.color.trim())
+          .filter(Boolean)
+          .map((color) => [color.toLowerCase(), color])
+      ).values(),
+    ];
+
+    for (const color of uniqueColors) {
+      const imageRow = colorImageRows.find(
+        (item) =>
+          item.color.toLowerCase() === color.toLowerCase()
       );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Image upload failed");
+      if (!imageRow || (!imageRow.image && !imageRow.file)) {
+        setFormError(
+          `Please upload an image for ${color}.`
+        );
+        return false;
       }
-
-      if (!data.imageUrl) {
-        throw new Error("Image URL was not returned by the server.");
-      }
-
-      return data.imageUrl;
-    } finally {
-      setUploadingImage(false);
     }
+
+    return true;
   };
 
   // Add or Update Product
@@ -274,6 +526,33 @@ export default function AdminProducts() {
       return;
     }
 
+    if (!validateVariants()) return;
+
+    if (!validateColorImages()) return;
+
+    if (!manageVariants) {
+      const stock = Number(formData.stock);
+
+      if (!Number.isInteger(stock) || stock < 0) {
+        setFormError(
+          "Stock must be a whole number of 0 or more."
+        );
+        return;
+      }
+    }
+
+    if (
+      !formData.name.trim() ||
+      !formData.description.trim() ||
+      !Number.isFinite(Number(formData.price)) ||
+      Number(formData.price) < 0
+    ) {
+      setFormError(
+        "Please enter valid product details."
+      );
+      return;
+    }
+
     try {
       setSaving(true);
       setFormError("");
@@ -284,16 +563,69 @@ export default function AdminProducts() {
         throw new Error("Please login as an admin.");
       }
 
-      // Upload a new image only if selected
+      setUploadingImage(true);
+
+      // Main product image
       let imageUrl = editingProduct
         ? editingProduct.image
         : null;
 
       if (selectedImage) {
-        imageUrl = await uploadImage(token);
+        imageUrl = await uploadSingleImage(
+          selectedImage,
+          token
+        );
       }
 
-      // Prepare product data
+      // Upload colour-specific images
+      const uploadedColorImages = [];
+
+      if (manageVariants) {
+        const uniqueColors = [
+          ...new Map(
+            variantRows
+              .map((variant) => variant.color.trim())
+              .filter(Boolean)
+              .map((color) => [color.toLowerCase(), color])
+          ).values(),
+        ];
+
+        for (const color of uniqueColors) {
+          const imageRow = colorImageRows.find(
+            (item) =>
+              item.color.toLowerCase() === color.toLowerCase()
+          );
+
+          if (!imageRow) {
+            throw new Error(
+              `Please upload an image for ${color}.`
+            );
+          }
+
+          let colorImageUrl = imageRow.image;
+
+          if (imageRow.file) {
+            colorImageUrl = await uploadSingleImage(
+              imageRow.file,
+              token
+            );
+          }
+
+          if (!colorImageUrl) {
+            throw new Error(
+              `Please upload an image for ${color}.`
+            );
+          }
+
+          uploadedColorImages.push({
+            color,
+            image: colorImageUrl,
+          });
+        }
+      }
+
+      setUploadingImage(false);
+
       const productData = {
         name: formData.name.trim(),
         category: formData.category,
@@ -303,7 +635,9 @@ export default function AdminProducts() {
 
         sizes: parseCommaSeparated(formData.sizes),
 
-        stock: Number(formData.stock),
+        stock: manageVariants
+          ? totalVariantStock
+          : Number(formData.stock),
 
         colors: parseCommaSeparated(formData.colors),
         styles: parseCommaSeparated(formData.styles),
@@ -313,7 +647,19 @@ export default function AdminProducts() {
         gender: formData.gender,
       };
 
-      // Update existing product or create new product
+      // Send variants and colour images when enabled
+      if (manageVariants) {
+        productData.variants = variantRows.map(
+          (variant) => ({
+            color: variant.color.trim(),
+            size: variant.size.trim(),
+            stock: Number(variant.stock),
+          })
+        );
+
+        productData.colorImages = uploadedColorImages;
+      }
+
       const isEditing = Boolean(editingProduct);
 
       const url = isEditing
@@ -340,13 +686,16 @@ export default function AdminProducts() {
         );
       }
 
-      // Reset modal
       clearImagePreview();
+      clearColorImagePreviews();
+
       setFormData(initialForm);
+      setVariantRows([]);
+      setManageVariants(false);
+      setColorImageRows([]);
       setEditingProduct(null);
       setShowModal(false);
 
-      // Refresh product list
       await fetchProducts();
 
       alert(
@@ -374,7 +723,6 @@ export default function AdminProducts() {
 
   return (
     <div className="text-white">
-
       {/* Header */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -573,12 +921,13 @@ export default function AdminProducts() {
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
           <div className="my-auto w-full max-w-2xl rounded-xl border border-white/10 bg-[#151515] shadow-2xl">
-
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-white/10 p-5">
               <div>
                 <h2 className="text-xl font-bold">
-                  {editingProduct ? "Edit Product" : "Add New Product"}
+                  {editingProduct
+                    ? "Edit Product"
+                    : "Add New Product"}
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-400">
@@ -601,10 +950,9 @@ export default function AdminProducts() {
             {/* Form */}
             <form
               onSubmit={handleSubmit}
-              className="space-y-5 p-5"
+              className="max-h-[75vh] space-y-5 overflow-y-auto p-5"
             >
               <div className="grid gap-5 sm:grid-cols-2">
-
                 {/* Product Name */}
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-sm text-gray-300">
@@ -684,20 +1032,33 @@ export default function AdminProducts() {
                 {/* Stock */}
                 <div>
                   <label className="mb-2 block text-sm text-gray-300">
-                    Stock Quantity *
+                    {manageVariants
+                      ? "Total Variant Stock"
+                      : "Stock Quantity *"}
                   </label>
 
                   <input
                     type="number"
                     name="stock"
-                    value={formData.stock}
+                    value={
+                      manageVariants
+                        ? totalVariantStock
+                        : formData.stock
+                    }
                     onChange={handleInputChange}
-                    required
+                    required={!manageVariants}
+                    disabled={manageVariants}
                     min="0"
                     step="1"
                     placeholder="20"
-                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91] disabled:cursor-not-allowed disabled:opacity-70"
                   />
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    {manageVariants
+                      ? "Automatically calculated from all variant quantities."
+                      : "Enter the total available quantity."}
+                  </p>
                 </div>
 
                 {/* Product Image */}
@@ -731,7 +1092,6 @@ export default function AdminProducts() {
                     />
                   </label>
 
-                  {/* Image Preview */}
                   {previewUrl && (
                     <div className="mt-4">
                       <p className="mb-2 text-sm text-gray-400">
@@ -797,11 +1157,13 @@ export default function AdminProducts() {
                     value={formData.sizes}
                     onChange={handleInputChange}
                     placeholder="S, M, L, XL"
-                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                    disabled={manageVariants}
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91] disabled:opacity-50"
                   />
 
                   <p className="mt-1 text-xs text-gray-500">
                     Separate sizes using commas.
+                    {manageVariants && " Derived from variants."}
                   </p>
                 </div>
 
@@ -817,11 +1179,13 @@ export default function AdminProducts() {
                     value={formData.colors}
                     onChange={handleInputChange}
                     placeholder="Beige, Black, Burgundy"
-                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91]"
+                    disabled={manageVariants}
+                    className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-4 py-3 text-white outline-none focus:border-[#d6bd91] disabled:opacity-50"
                   />
 
                   <p className="mt-1 text-xs text-gray-500">
                     Separate colors using commas.
+                    {manageVariants && " Derived from variants."}
                   </p>
                 </div>
 
@@ -886,6 +1250,217 @@ export default function AdminProducts() {
                 </div>
               </div>
 
+              {/* Variant Inventory */}
+              <div className="rounded-xl border border-[#d6bd91]/30 bg-[#0b0b0b] p-4">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 className="font-semibold text-[#d6bd91]">
+                      Size & Colour Inventory
+                    </h3>
+
+                    <p className="mt-1 text-xs text-gray-400">
+                      Manage stock separately for each colour and size.
+                    </p>
+                  </div>
+
+                  {!manageVariants && (
+                    <button
+                      type="button"
+                      onClick={enableVariantInventory}
+                      className="flex items-center justify-center gap-2 rounded-lg border border-[#d6bd91]/50 px-4 py-2 text-sm text-[#d6bd91] transition hover:bg-[#d6bd91] hover:text-black"
+                    >
+                      <Plus size={16} />
+                      Enable Variant Inventory
+                    </button>
+                  )}
+                </div>
+
+                {!manageVariants && (
+                  <p className="mt-3 rounded-lg bg-white/5 p-3 text-xs leading-5 text-gray-400">
+                    This product currently uses one total stock quantity.
+                    Enable variant inventory when you are ready to manage
+                    individual size and colour quantities. Existing stock
+                    will not be automatically redistributed.
+                  </p>
+                )}
+
+                {manageVariants && (
+                  <div className="mt-4 space-y-3">
+                    {variantRows.map((variant, index) => (
+                      <div
+                        key={index}
+                        className="grid grid-cols-1 items-end gap-3 rounded-lg border border-white/10 bg-[#151515] p-3 sm:grid-cols-[1fr_1fr_100px_40px]"
+                      >
+                        <div>
+                          <label className="mb-1 block text-xs text-gray-400">
+                            Colour
+                          </label>
+
+                          <input
+                            type="text"
+                            value={variant.color}
+                            onChange={(e) =>
+                              updateVariant(
+                                index,
+                                "color",
+                                e.target.value
+                              )
+                            }
+                            required
+                            placeholder="Black"
+                            className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-3 py-2 text-sm text-white outline-none focus:border-[#d6bd91]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs text-gray-400">
+                            Size
+                          </label>
+
+                          <input
+                            type="text"
+                            value={variant.size}
+                            onChange={(e) =>
+                              updateVariant(
+                                index,
+                                "size",
+                                e.target.value
+                              )
+                            }
+                            required
+                            placeholder="M"
+                            className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-3 py-2 text-sm text-white outline-none focus:border-[#d6bd91]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs text-gray-400">
+                            Quantity
+                          </label>
+
+                          <input
+                            type="number"
+                            value={variant.stock}
+                            onChange={(e) =>
+                              updateVariant(
+                                index,
+                                "stock",
+                                e.target.value
+                              )
+                            }
+                            required
+                            min="0"
+                            step="1"
+                            className="w-full rounded-lg border border-white/10 bg-[#0b0b0b] px-3 py-2 text-sm text-white outline-none focus:border-[#d6bd91]"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(index)}
+                          className="flex h-10 items-center justify-center rounded-lg text-red-400 transition hover:bg-red-500/10"
+                          title="Remove variant"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={addVariantRow}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 py-3 text-sm text-gray-300 transition hover:border-[#d6bd91] hover:text-[#d6bd91]"
+                    >
+                      <Plus size={17} />
+                      Add Another Variant
+                    </button>
+
+                    <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                      <span className="text-sm text-gray-400">
+                        Total Variant Stock
+                      </span>
+
+                      <span className="text-lg font-semibold text-[#d6bd91]">
+                        {totalVariantStock}
+                      </span>
+                    </div>
+
+                    {/* Colour Images */}
+                    <div className="mt-5 border-t border-white/10 pt-5">
+                      <h4 className="mb-2 font-semibold text-[#d6bd91]">
+                        Colour Images
+                      </h4>
+
+                      <p className="mb-4 text-xs leading-5 text-gray-400">
+                        Upload one image for each colour. All sizes
+                        of the same colour will use this image.
+                      </p>
+
+                      {colorImageRows.length === 0 && (
+                        <p className="rounded-lg bg-white/5 p-3 text-xs text-gray-400">
+                          Add a colour to your variants first.
+                        </p>
+                      )}
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {colorImageRows.map((item) => (
+                          <div
+                            key={item.color.toLowerCase()}
+                            className="rounded-lg border border-white/10 bg-[#151515] p-4"
+                          >
+                            <p className="mb-3 font-medium text-white">
+                              {item.color}
+                            </p>
+
+                            {item.previewUrl ? (
+                              <img
+                                src={item.previewUrl}
+                                alt={`${item.color} product`}
+                                className="mb-3 h-36 w-full rounded-lg object-cover"
+                              />
+                            ) : (
+                              <div className="mb-3 flex h-36 items-center justify-center rounded-lg border border-dashed border-white/20 bg-[#0b0b0b]">
+                                <ImagePlus
+                                  size={32}
+                                  className="text-gray-500"
+                                />
+                              </div>
+                            )}
+
+                            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d6bd91]/40 px-3 py-2 text-sm text-[#d6bd91] transition hover:bg-[#d6bd91] hover:text-black">
+                              <ImagePlus size={16} />
+
+                              {item.previewUrl
+                                ? "Change Image"
+                                : "Upload Image"}
+
+                              <input
+                                type="file"
+                                accept="image/*"
+                                disabled={saving}
+                                className="hidden"
+                                onChange={(e) => {
+                                  handleColorImageChange(
+                                    item.color,
+                                    e.target.files?.[0]
+                                  );
+
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+
+                            <p className="mt-2 text-center text-xs text-gray-500">
+                              JPG, PNG or WEBP · Maximum 5MB
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Form Error */}
               {formError && (
                 <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
@@ -900,7 +1475,7 @@ export default function AdminProducts() {
                     size={18}
                     className="animate-spin"
                   />
-                  Uploading image to Supabase...
+                  Uploading images to Supabase...
                 </div>
               )}
 
@@ -929,7 +1504,7 @@ export default function AdminProducts() {
 
                   {saving
                     ? uploadingImage
-                      ? "Uploading Image..."
+                      ? "Uploading Images..."
                       : editingProduct
                         ? "Updating Product..."
                         : "Saving Product..."

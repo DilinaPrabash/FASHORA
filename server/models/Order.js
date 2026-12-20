@@ -26,6 +26,10 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+    selectedColor: {
+      type: String,
+      default: "",
+    },
     selectedSize: {
       type: String,
       default: "",

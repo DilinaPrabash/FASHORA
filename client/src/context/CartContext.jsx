@@ -8,10 +8,16 @@ import {
 
 const CartContext = createContext();
 
+const CART_KEY = "fashora-cart";
+
+// Get a consistent variant identity
+const getColor = (item) => item.selectedColor || "";
+const getSize = (item) => item.selectedSize || "";
+
 export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState(() => {
     try {
-      const savedCart = localStorage.getItem("fashora-cart");
+      const savedCart = localStorage.getItem(CART_KEY);
       return savedCart ? JSON.parse(savedCart) : [];
     } catch (error) {
       console.error("Failed to load cart:", error);
@@ -21,7 +27,7 @@ export function CartProvider({ children }) {
 
   // Save cart whenever it changes
   useEffect(() => {
-    localStorage.setItem("fashora-cart", JSON.stringify(cartItems));
+    localStorage.setItem(CART_KEY, JSON.stringify(cartItems));
   }, [cartItems]);
 
   // Add product
@@ -44,11 +50,12 @@ export function CartProvider({ children }) {
     const existingProduct = cartItems.find(
       (item) =>
         item.id === product.id &&
-        item.selectedSize === product.selectedSize
+        getColor(item) === getColor(product) &&
+        getSize(item) === getSize(product)
     );
 
     const currentQuantity = existingProduct
-      ? existingProduct.quantity
+      ? Number(existingProduct.quantity) || 0
       : 0;
 
     const newQuantity = currentQuantity + requestedQuantity;
@@ -64,15 +71,21 @@ export function CartProvider({ children }) {
       setCartItems((previousItems) =>
         previousItems.map((item) =>
           item.id === product.id &&
-          item.selectedSize === product.selectedSize
-            ? { ...item, quantity: newQuantity }
+          getColor(item) === getColor(product) &&
+          getSize(item) === getSize(product)
+            ? { ...item, quantity: newQuantity, stock }
             : item
         )
       );
     } else {
       setCartItems((previousItems) => [
         ...previousItems,
-        product,
+        {
+          ...product,
+          selectedColor: getColor(product),
+          selectedSize: getSize(product),
+          quantity: requestedQuantity,
+        },
       ]);
     }
 
@@ -83,27 +96,38 @@ export function CartProvider({ children }) {
   };
 
   // Remove product
-  const removeFromCart = (productId, selectedSize) => {
+  const removeFromCart = (
+    productId,
+    selectedColor = "",
+    selectedSize = ""
+  ) => {
     setCartItems((previousItems) =>
       previousItems.filter(
         (item) =>
           !(
             item.id === productId &&
-            item.selectedSize === selectedSize
+            getColor(item) === selectedColor &&
+            getSize(item) === selectedSize
           )
       )
     );
   };
 
   // Update quantity
-  const updateQuantity = (productId, selectedSize, quantity) => {
+  const updateQuantity = (
+    productId,
+    selectedColor = "",
+    selectedSize = "",
+    quantity
+  ) => {
     if (!Number.isInteger(quantity) || quantity < 1) return;
 
     setCartItems((previousItems) =>
       previousItems.map((item) => {
         if (
           item.id === productId &&
-          item.selectedSize === selectedSize
+          getColor(item) === selectedColor &&
+          getSize(item) === selectedSize
         ) {
           const stock = Number(item.stock);
 
@@ -129,13 +153,14 @@ export function CartProvider({ children }) {
 
   // Cart count
   const cartCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
+    (total, item) => total + (Number(item.quantity) || 0),
     0
   );
 
   // Cart total
   const cartTotal = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
+    (total, item) =>
+      total + Number(item.price) * Number(item.quantity),
     0
   );
 
@@ -157,5 +182,11 @@ export function CartProvider({ children }) {
 }
 
 export function useCart() {
-  return useContext(CartContext);
+  const context = useContext(CartContext);
+
+  if (!context) {
+    throw new Error("useCart must be used within CartProvider");
+  }
+
+  return context;
 }

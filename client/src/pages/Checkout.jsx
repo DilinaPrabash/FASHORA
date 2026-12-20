@@ -52,6 +52,7 @@ export default function Checkout() {
         items: cartItems.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
+          selectedColor: item.selectedColor || "",
           selectedSize: item.selectedSize || "",
         })),
 
@@ -89,7 +90,9 @@ export default function Checkout() {
       setIsOrderPlaced(true);
     } catch (error) {
       console.error("Checkout error:", error);
-      setErrorMessage(error.message || "Something went wrong. Please try again.");
+      setErrorMessage(
+        error.message || "Something went wrong. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -332,7 +335,7 @@ export default function Checkout() {
                 <div className="space-y-6 mb-7">
                   {cartItems.map((item) => (
                     <div
-                      key={`${item.id}-${item.selectedSize || "default"}`}
+                      key={`${item.id}-${item.selectedColor || "no-color"}-${item.selectedSize || "no-size"}`}
                       className="flex gap-4"
                     >
                       <img
@@ -343,6 +346,12 @@ export default function Checkout() {
 
                       <div className="flex-1 min-w-0">
                         <h3 className="text-sm mb-1">{item.name}</h3>
+
+                        {item.selectedColor && (
+                          <p className="text-xs text-gray-500">
+                            Colour: {item.selectedColor}
+                          </p>
+                        )}
 
                         {item.selectedSize && (
                           <p className="text-xs text-gray-500">

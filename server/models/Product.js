@@ -1,6 +1,53 @@
 
 const mongoose = require("mongoose");
 
+// Individual size + colour combination
+const variantSchema = new mongoose.Schema(
+  {
+    color: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    size: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    stock: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+  },
+  {
+    _id: true,
+  }
+);
+
+// One image for each colour
+const colorImageSchema = new mongoose.Schema(
+  {
+    color: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    image: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  {
+    _id: false,
+  }
+);
+
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -21,9 +68,16 @@ const productSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // Main product image (fallback)
     image: {
       type: String,
       required: true,
+    },
+
+    // Images assigned to individual colours
+    colorImages: {
+      type: [colorImageSchema],
+      default: [],
     },
 
     description: {
@@ -64,6 +118,13 @@ const productSchema = new mongoose.Schema(
       default: [],
     },
 
+    // Size + Colour based inventory
+    variants: {
+      type: [variantSchema],
+      default: [],
+    },
+
+    // Total stock across all variants
     stock: {
       type: Number,
       required: true,
@@ -81,8 +142,15 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Automatically update availability based on stock
+// Automatically calculate total stock from variants
 productSchema.pre("save", function () {
+  if (this.variants && this.variants.length > 0) {
+    this.stock = this.variants.reduce(
+      (total, variant) => total + variant.stock,
+      0
+    );
+  }
+
   this.isAvailable = this.stock > 0;
 });
 

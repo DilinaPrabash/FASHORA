@@ -19,7 +19,12 @@ export default function Cart() {
   } = useCart();
 
   const formatPrice = (price) =>
-    `LKR ${price.toLocaleString("en-LK")}`;
+    `LKR ${Number(price || 0).toLocaleString("en-LK")}`;
+
+  const totalItems = cartItems.reduce(
+    (total, item) => total + (Number(item.quantity) || 0),
+    0
+  );
 
   return (
     <main className="min-h-screen bg-[#0b0b0b] text-white px-6 md:px-10 py-16">
@@ -36,7 +41,7 @@ export default function Cart() {
           </h1>
 
           <p className="text-gray-500 text-sm mt-4">
-            {cartItems.reduce((total, item) => total + item.quantity, 0)} item(s) in your cart
+            {totalItems} item(s) in your cart
           </p>
         </div>
 
@@ -86,7 +91,7 @@ export default function Cart() {
               <div className="space-y-8">
                 {cartItems.map((item) => (
                   <div
-                    key={`${item.id}-${item.selectedSize}`}
+                    key={`${item.id}-${item.selectedColor || "no-color"}-${item.selectedSize || "no-size"}`}
                     className="flex gap-5 border-b border-white/10 pb-8"
                   >
 
@@ -111,8 +116,16 @@ export default function Cart() {
                           {item.name}
                         </h3>
 
-                        {item.selectedSize && (
+                        {/* Selected Colour */}
+                        {item.selectedColor && (
                           <p className="text-gray-500 text-xs mt-2">
+                            Colour: {item.selectedColor}
+                          </p>
+                        )}
+
+                        {/* Selected Size */}
+                        {item.selectedSize && (
+                          <p className="text-gray-500 text-xs mt-1">
                             Size: {item.selectedSize}
                           </p>
                         )}
@@ -139,7 +152,8 @@ export default function Cart() {
                             onClick={() =>
                               updateQuantity(
                                 item.id,
-                                item.selectedSize,
+                                item.selectedColor || "",
+                                item.selectedSize || "",
                                 item.quantity - 1
                               )
                             }
@@ -157,11 +171,13 @@ export default function Cart() {
                             onClick={() =>
                               updateQuantity(
                                 item.id,
-                                item.selectedSize,
+                                item.selectedColor || "",
+                                item.selectedSize || "",
                                 item.quantity + 1
                               )
                             }
-                            className="p-2 hover:text-[#d6bd91]"
+                            disabled={item.quantity >= Number(item.stock)}
+                            className="p-2 hover:text-[#d6bd91] disabled:opacity-30"
                           >
                             <Plus size={14} />
                           </button>
@@ -170,7 +186,11 @@ export default function Cart() {
                         {/* Remove */}
                         <button
                           onClick={() =>
-                            removeFromCart(item.id, item.selectedSize)
+                            removeFromCart(
+                              item.id,
+                              item.selectedColor || "",
+                              item.selectedSize || ""
+                            )
                           }
                           className="flex items-center gap-2 text-gray-500 hover:text-red-400 text-xs transition"
                         >
@@ -227,10 +247,11 @@ export default function Cart() {
                 </div>
 
                 {/* Checkout */}
-                <Link  to="/checkout"
-                     className="block w-full mt-8 bg-[#d6bd91] text-black py-5 text-center text-xs uppercase tracking-[0.2em] font-medium hover:bg-white transition"
->
-                    PROCEED TO CHECKOUT
+                <Link
+                  to="/checkout"
+                  className="block w-full mt-8 bg-[#d6bd91] text-black py-5 text-center text-xs uppercase tracking-[0.2em] font-medium hover:bg-white transition"
+                >
+                  PROCEED TO CHECKOUT
                 </Link>
 
                 <p className="text-gray-600 text-[11px] text-center mt-5">
@@ -245,3 +266,4 @@ export default function Cart() {
     </main>
   );
 }
+

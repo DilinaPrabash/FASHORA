@@ -6,6 +6,9 @@ const Notification = require("../models/Notification");
 
 const SHIPPING_FEE = 500;
 
+const normalizeValue = (value) =>
+  String(value || "").trim().toLowerCase();
+
 // Create a new order
 const createOrder = async (req, res) => {
   const session = await mongoose.startSession();
@@ -47,13 +50,17 @@ const createOrder = async (req, res) => {
 
     let createdOrder;
 
-    // Create order and update stock inside transaction
     await session.withTransaction(async () => {
       const orderItems = [];
       let itemsPrice = 0;
 
       for (const item of items) {
-        const { productId, quantity, selectedSize = "" } = item;
+        const {
+          productId,
+          quantity,
+          selectedColor = "",
+          selectedSize = "",
+        } = item;
 
         if (
           !mongoose.Types.ObjectId.isValid(productId) ||
@@ -69,33 +76,72 @@ const createOrder = async (req, res) => {
           throw new Error("A product in your cart no longer exists.");
         }
 
-        if (!product.isAvailable || product.stock < quantity) {
-          throw new Error(
-            `${product.name} is out of stock or has insufficient stock.`
+        if (product.variants && product.variants.length > 0) {
+          // Variant-based inventory
+          if (!selectedColor || !selectedSize) {
+            throw new Error(
+              `Please select a colour and size for ${product.name}.`
+            );
+          }
+
+          const selectedVariant = product.variants.find(
+            (variant) =>
+              normalizeValue(variant.color) ===
+                normalizeValue(selectedColor) &&
+              normalizeValue(variant.size) ===
+                normalizeValue(selectedSize)
           );
-        }
 
-        if (
-          product.sizes.length > 0 &&
-          !product.sizes.includes(selectedSize)
-        ) {
-          throw new Error(`Please select a valid size for ${product.name}.`);
-        }
+          if (!selectedVariant) {
+            throw new Error(
+              `The selected colour and size are not available for ${product.name}.`
+            );
+          }
 
-        const updated = await Product.updateOne(
-          {
-            _id: product._id,
-            stock: { $gte: quantity },
-          },
-          {
-            $inc: { stock: -quantity },
-            $set: { isAvailable: product.stock - quantity > 0 },
-          },
-          { session }
-        );
+          if (selectedVariant.stock < quantity) {
+            throw new Error(
+              `Insufficient stock for ${product.name} (${selectedColor} / ${selectedSize}). Available: ${selectedVariant.stock}.`
+            );
+          }
 
-        if (updated.modifiedCount !== 1) {
-          throw new Error(`Insufficient stock for ${product.name}.`);
+          // Reduce only the selected variant stock
+          selectedVariant.stock -= quantity;
+
+          // Product pre-save middleware recalculates total stock
+          await product.save({ session });
+        } else {
+          // Legacy inventory for products without variants
+          if (!product.isAvailable || product.stock < quantity) {
+            throw new Error(
+              `${product.name} is out of stock or has insufficient stock.`
+            );
+          }
+
+          if (
+            product.sizes &&
+            product.sizes.length > 0 &&
+            !product.sizes.includes(selectedSize)
+          ) {
+            throw new Error(`Please select a valid size for ${product.name}.`);
+          }
+
+          const updated = await Product.updateOne(
+            {
+              _id: product._id,
+              stock: { $gte: quantity },
+            },
+            {
+              $inc: { stock: -quantity },
+              $set: {
+                isAvailable: product.stock - quantity > 0,
+              },
+            },
+            { session }
+          );
+
+          if (updated.modifiedCount !== 1) {
+            throw new Error(`Insufficient stock for ${product.name}.`);
+          }
         }
 
         const itemTotal = product.price * quantity;
@@ -107,6 +153,7 @@ const createOrder = async (req, res) => {
           image: product.image,
           price: product.price,
           quantity,
+          selectedColor,
           selectedSize,
         });
       }
@@ -144,7 +191,6 @@ const createOrder = async (req, res) => {
         order: createdOrder._id,
       });
     } catch (notificationError) {
-      // Notification failure should not affect the successful order
       console.error(
         "Notification creation error:",
         notificationError

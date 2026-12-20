@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -19,6 +18,7 @@ export default function ProductDetails() {
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState(null);
+  const [selectedColor, setSelectedColor] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
 
@@ -40,13 +40,13 @@ export default function ProductDetails() {
   const token = localStorage.getItem("token");
   const user = JSON.parse(localStorage.getItem("user") || "null");
 
-const currentUserId = user?._id || user?.id;
+  const currentUserId = user?._id || user?.id;
 
-const hasReviewed = reviews.some(
-  (review) =>
-    String(review.user?._id || review.user) ===
-    String(currentUserId)
-);
+  const hasReviewed = reviews.some(
+    (review) =>
+      String(review.user?._id || review.user) ===
+      String(currentUserId)
+  );
 
   // Fetch product
   useEffect(() => {
@@ -73,6 +73,7 @@ const hasReviewed = reviews.some(
         const data = await response.json();
 
         setProduct(data);
+        setSelectedColor("");
         setSelectedSize("");
         setQuantity(1);
       } catch (err) {
@@ -105,7 +106,7 @@ const hasReviewed = reviews.some(
       const data = await response.json();
 
       setReviews(data.reviews || []);
-      setAverageRating(data.averageRating || 0);
+      setAverageRating(Number(data.averageRating) || 0);
       setTotalReviews(data.totalReviews || 0);
     } catch (err) {
       console.error("Fetch reviews error:", err);
@@ -204,26 +205,106 @@ const hasReviewed = reviews.some(
     );
   }
 
+  // Product variants
+  const variants = Array.isArray(product.variants)
+    ? product.variants
+    : [];
+
+  const hasVariants = variants.length > 0;
+
   const sizes = Array.isArray(product.sizes)
     ? product.sizes
     : [];
 
-  const stock = Math.max(0, Number(product.stock) || 0);
+  // Get unique colours
+  const colors = hasVariants
+    ? [
+        ...new Map(
+          variants.map((variant) => [
+            String(variant.color).trim().toLowerCase(),
+            variant.color,
+          ])
+        ).values(),
+      ]
+    : [];
 
-  const isInStock =
-    product.isAvailable !== false && stock > 0;
+  // Find selected variant
+  const selectedVariant = hasVariants
+    ? variants.find(
+        (variant) =>
+          String(variant.color).trim().toLowerCase() ===
+            selectedColor.trim().toLowerCase() &&
+          String(variant.size).trim().toLowerCase() ===
+            selectedSize.trim().toLowerCase()
+      )
+    : null;
+
+  // Available sizes for selected colour
+  const availableSizes = hasVariants
+    ? [
+        ...new Set(
+          variants
+            .filter(
+              (variant) =>
+                String(variant.color).trim().toLowerCase() ===
+                selectedColor.trim().toLowerCase()
+            )
+            .map((variant) => variant.size)
+        ),
+      ]
+    : sizes;
+
+  // Selected variant stock
+  const stock = hasVariants
+    ? Math.max(0, Number(selectedVariant?.stock) || 0)
+    : Math.max(0, Number(product.stock) || 0);
+
+  const isInStock = hasVariants
+    ? Boolean(selectedVariant && stock > 0)
+    : product.isAvailable !== false && stock > 0;
+
+  const totalStock = Math.max(
+    0,
+    Number(product.stock) || 0
+  );
 
   const price = Number(product.price) || 0;
 
+  // Product colour images
+  const colorImages = Array.isArray(product.colorImages)
+    ? product.colorImages
+    : [];
+
+  const selectedColorImage = selectedColor
+    ? colorImages.find(
+        (item) =>
+          String(item.color).trim().toLowerCase() ===
+          selectedColor.trim().toLowerCase()
+      )
+    : null;
+
+  const displayImage =
+    selectedColorImage?.image || product.image;
+
   // Add product to cart
   const handleAddToCart = () => {
-    if (!isInStock) {
-      alert("Sorry, this product is out of stock.");
+    if (hasVariants && !selectedColor) {
+      alert("Please select a colour.");
       return;
     }
 
-    if (sizes.length > 0 && !selectedSize) {
+    if (hasVariants && !selectedSize) {
       alert("Please select a size.");
+      return;
+    }
+
+    if (!hasVariants && sizes.length > 0 && !selectedSize) {
+      alert("Please select a size.");
+      return;
+    }
+
+    if (!isInStock) {
+      alert("Sorry, this selection is out of stock.");
       return;
     }
 
@@ -235,7 +316,10 @@ const hasReviewed = reviews.some(
     const result = addToCart({
       ...product,
       id: product._id,
+      image: displayImage,
+      selectedColor,
       selectedSize,
+      stock,
       quantity,
     });
 
@@ -279,16 +363,79 @@ const hasReviewed = reviews.some(
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-20">
 
-          {/* Product Image */}
-          <div className="h-[450px] md:h-[650px] overflow-hidden bg-[#171717]">
-            <img
-              src={product.image}
-              alt={product.name}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
+          {/* Product Image and Colour Thumbnails */}
+          <div className="min-w-0">
+
+            {/* Main Product Image */}
+            <div className="h-[360px] md:h-[500px] overflow-hidden bg-[#171717] flex items-center justify-center">
+              <img
+                key={displayImage}
+                src={displayImage}
+                alt={
+                  selectedColor
+                    ? `${product.name} - ${selectedColor}`
+                    : product.name
+                }
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  const img = e.currentTarget;
+
+                  if (
+                    product.image &&
+                    img.getAttribute("src") !== product.image
+                  ) {
+                    img.src = product.image;
+                  } else {
+                    img.style.visibility = "hidden";
+                  }
+                }}
+              />
+            </div>
+
+            {/* Colour Image Thumbnails */}
+            {colorImages.length > 0 && (
+              <div className="mt-4 grid grid-cols-4 sm:grid-cols-5 gap-3">
+
+                {colorImages
+                  .filter((item) => item.color && item.image)
+                  .map((item) => {
+                    const isSelected = selectedColor
+                      ? String(item.color).trim().toLowerCase() ===
+                        selectedColor.trim().toLowerCase()
+                      : item.image === product.image;
+
+                    return (
+                      <button
+                        key={item.color}
+                        type="button"
+                        aria-label={`Show ${item.color} image`}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          if (
+                            selectedColor.trim().toLowerCase() !==
+                            String(item.color).trim().toLowerCase()
+                          ) {
+                            setSelectedColor(item.color);
+                            setSelectedSize("");
+                            setQuantity(1);
+                          }
+                        }}
+                        className={`overflow-hidden bg-[#171717] border-2 transition hover:border-[#d6bd91] ${
+                          isSelected
+                            ? "border-[#d6bd91]"
+                            : "border-white/20"
+                        }`}
+                      >
+                        <img
+                          src={item.image}
+                          alt={`${product.name} - ${item.color}`}
+                          className="w-full h-16 sm:h-20 object-contain"
+                        />
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
           </div>
 
           {/* Product Information */}
@@ -309,9 +456,11 @@ const hasReviewed = reviews.some(
             {/* Rating Summary */}
             <div className="flex items-center gap-3 mt-5">
               {renderStars(averageRating)}
+
               <span className="text-sm text-[#d6bd91]">
                 {averageRating.toFixed(1)} / 5
               </span>
+
               <span className="text-sm text-gray-500">
                 ({totalReviews} reviews)
               </span>
@@ -325,7 +474,13 @@ const hasReviewed = reviews.some(
 
             {/* Stock Status */}
             <div className="mt-6">
-              {isInStock ? (
+              {hasVariants ? (
+                <p className="text-gray-400 text-sm">
+                  {totalStock > 0
+                    ? `Total Stock - ${totalStock} items`
+                    : "Out of Stock"}
+                </p>
+              ) : isInStock ? (
                 <p className="text-green-500 text-sm">
                   In Stock - {stock} items available
                 </p>
@@ -336,42 +491,141 @@ const hasReviewed = reviews.some(
               )}
             </div>
 
-            {/* Size Selection */}
-            {sizes.length > 0 && (
+            {/* Colour Selection */}
+            {hasVariants && (
               <div className="mt-10">
+
                 <p className="text-xs uppercase tracking-widest mb-5">
-                  Select Size
+                  Select Colour
                 </p>
 
                 <div className="flex gap-3 flex-wrap">
-                  {sizes.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      disabled={!isInStock}
-                      onClick={() => setSelectedSize(size)}
-                      className={`w-12 h-12 border text-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                        selectedSize === size
-                          ? "bg-[#d6bd91] text-black border-[#d6bd91]"
-                          : "border-white/20 hover:border-[#d6bd91]"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
+                  {colors.map((color) => {
+                    const colorStock = variants
+                      .filter(
+                        (variant) =>
+                          String(variant.color).trim().toLowerCase() ===
+                          String(color).trim().toLowerCase()
+                      )
+                      .reduce(
+                        (total, variant) =>
+                          total + Number(variant.stock || 0),
+                        0
+                      );
+
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        disabled={colorStock <= 0}
+                        onClick={() => {
+                          setSelectedColor(color);
+                          setSelectedSize("");
+                          setQuantity(1);
+                        }}
+                        className={`px-5 py-3 border text-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                          selectedColor === color
+                            ? "bg-[#d6bd91] text-black border-[#d6bd91]"
+                            : "border-white/20 hover:border-[#d6bd91]"
+                        }`}
+                      >
+                        {color}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
+            {/* Size Selection */}
+            {(hasVariants || sizes.length > 0) && (
+              <div className="mt-10">
+
+                <p className="text-xs uppercase tracking-widest mb-5">
+                  Select Size
+                </p>
+
+                {hasVariants && !selectedColor ? (
+                  <p className="text-gray-500 text-sm">
+                    Please select a colour first.
+                  </p>
+                ) : (
+                  <div className="flex gap-3 flex-wrap">
+
+                    {availableSizes.map((size) => {
+                      const sizeVariant = hasVariants
+                        ? variants.find(
+                            (variant) =>
+                              String(variant.color)
+                                .trim()
+                                .toLowerCase() ===
+                                selectedColor.trim().toLowerCase() &&
+                              String(variant.size)
+                                .trim()
+                                .toLowerCase() ===
+                                String(size).trim().toLowerCase()
+                          )
+                        : null;
+
+                      const sizeStock = hasVariants
+                        ? Number(sizeVariant?.stock || 0)
+                        : stock;
+
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={
+                            hasVariants
+                              ? !sizeVariant || sizeStock <= 0
+                              : !isInStock
+                          }
+                          onClick={() => {
+                            setSelectedSize(size);
+                            setQuantity(1);
+                          }}
+                          className={`w-12 h-12 border text-sm transition disabled:opacity-30 disabled:cursor-not-allowed ${
+                            selectedSize === size
+                              ? "bg-[#d6bd91] text-black border-[#d6bd91]"
+                              : "border-white/20 hover:border-[#d6bd91]"
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Selected Variant Stock */}
+            {hasVariants && selectedVariant && (
+              <p className="text-sm mt-4">
+                {stock > 0 ? (
+                  <span className="text-green-500">
+                    {stock} items available
+                  </span>
+                ) : (
+                  <span className="text-red-400">
+                    Out of Stock
+                  </span>
+                )}
+              </p>
+            )}
+
             {/* Quantity */}
             <div className="mt-10">
+
               <p className="text-xs uppercase tracking-widest mb-5">
                 Quantity
               </p>
 
               <div className="flex items-center border border-white/20 w-fit">
+
                 <button
                   type="button"
+                  aria-label="Decrease quantity"
                   disabled={!isInStock || quantity <= 1}
                   onClick={() =>
                     setQuantity((q) => Math.max(1, q - 1))
@@ -387,6 +641,7 @@ const hasReviewed = reviews.some(
 
                 <button
                   type="button"
+                  aria-label="Increase quantity"
                   disabled={!isInStock || quantity >= stock}
                   onClick={() =>
                     setQuantity((q) => Math.min(stock, q + 1))
@@ -402,18 +657,27 @@ const hasReviewed = reviews.some(
             <button
               type="button"
               onClick={handleAddToCart}
-              disabled={!isInStock}
+              disabled={
+                hasVariants
+                  ? totalStock <= 0
+                  : !isInStock
+              }
               className="mt-10 w-full bg-[#d6bd91] text-black py-5 flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em] hover:bg-white transition disabled:bg-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={18} />
-              {isInStock ? "Add to Cart" : "Out of Stock"}
+
+              {totalStock <= 0
+                ? "Out of Stock"
+                : "Add to Cart"}
             </button>
           </div>
         </div>
 
         {/* Reviews Section */}
         <section className="mt-28 border-t border-white/10 pt-16">
+
           <div className="text-center mb-14">
+
             <p className="text-[#d6bd91] text-xs tracking-[0.35em] uppercase mb-4">
               Customer Feedback
             </p>
@@ -424,9 +688,11 @@ const hasReviewed = reviews.some(
 
             <div className="flex justify-center items-center gap-3 mt-6">
               {renderStars(averageRating, 21)}
+
               <span className="text-[#d6bd91] text-lg">
                 {averageRating.toFixed(1)}
               </span>
+
               <span className="text-gray-500 text-sm">
                 ({totalReviews} reviews)
               </span>
@@ -437,6 +703,7 @@ const hasReviewed = reviews.some(
 
             {/* Review List */}
             <div>
+
               <h3 className="font-['Cormorant_Garamond'] text-3xl mb-8">
                 Customer Reviews
               </h3>
@@ -447,25 +714,30 @@ const hasReviewed = reviews.some(
                 </p>
               ) : reviews.length === 0 ? (
                 <div className="border border-white/10 p-8 text-center">
+
                   <Star
                     size={30}
                     className="text-[#d6bd91] mx-auto mb-4"
                   />
+
                   <p className="text-gray-300">
                     No reviews yet.
                   </p>
+
                   <p className="text-gray-500 text-sm mt-2">
                     Be the first to review this product.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-6">
+
                   {reviews.map((review) => (
                     <div
                       key={review._id}
                       className="border-b border-white/10 pb-6"
                     >
                       <div className="flex justify-between items-start gap-4">
+
                         <div>
                           <p className="text-white text-sm font-medium">
                             {review.user?.fullName || "Customer"}
@@ -496,12 +768,14 @@ const hasReviewed = reviews.some(
 
             {/* Review Form */}
             <div>
+
               <h3 className="font-['Cormorant_Garamond'] text-3xl mb-8">
                 Write a Review
               </h3>
 
               {!token ? (
                 <div className="border border-white/10 p-8">
+
                   <p className="text-gray-400 text-sm mb-5">
                     Please sign in to share your experience with this product.
                   </p>
@@ -515,13 +789,16 @@ const hasReviewed = reviews.some(
                 </div>
               ) : hasReviewed ? (
                 <div className="border border-white/10 p-8">
+
                   <Star
                     size={28}
                     className="fill-[#d6bd91] text-[#d6bd91] mb-4"
                   />
+
                   <p className="text-[#d6bd91]">
                     Thank you for your review!
                   </p>
+
                   <p className="text-gray-500 text-sm mt-2">
                     You have already reviewed this product.
                   </p>
@@ -531,11 +808,13 @@ const hasReviewed = reviews.some(
                   onSubmit={handleSubmitReview}
                   className="border border-white/10 p-7 md:p-9"
                 >
+
                   <label className="block text-xs uppercase tracking-widest text-gray-400 mb-4">
                     Your Rating
                   </label>
 
                   <div className="flex gap-2 mb-8">
+
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
@@ -592,6 +871,7 @@ const hasReviewed = reviews.some(
                     className="mt-6 w-full bg-[#d6bd91] text-black py-4 flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em] hover:bg-white transition disabled:opacity-50"
                   >
                     <Send size={16} />
+
                     {submittingReview
                       ? "Submitting..."
                       : "Submit Review"}
