@@ -58,6 +58,19 @@ const userSchema = new mongoose.Schema(
       },
     },
 
+    // Password Reset
+      resetPasswordToken: {
+        type: String,
+        default: null,
+        select: false,
+      },
+
+      resetPasswordExpires: {
+        type: Date,
+        default: null,
+        select: false,
+      },
+
     // Wishlist
     wishlist: [
       {

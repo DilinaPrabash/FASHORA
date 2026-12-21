@@ -17,7 +17,7 @@ const categories = [
   {
     name: "Accessories",
     image:
-      "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800",
+      "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800",
     link: "/products?category=Accessories",
   },
 ];
