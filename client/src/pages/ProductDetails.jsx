@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -7,6 +8,9 @@ import {
   Plus,
   Star,
   Send,
+  CheckCircle,
+  AlertCircle,
+  X,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
 
@@ -24,6 +28,9 @@ export default function ProductDetails() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Toast notification state
+  const [toast, setToast] = useState(null);
 
   // Review states
   const [reviews, setReviews] = useState([]);
@@ -47,6 +54,22 @@ export default function ProductDetails() {
       String(review.user?._id || review.user) ===
       String(currentUserId)
   );
+
+  // Show toast notification
+  const showToast = (message, type = "success") => {
+    setToast({ message, type });
+  };
+
+  // Automatically hide toast after 3.5 seconds
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = setTimeout(() => {
+      setToast(null);
+    }, 3500);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // Fetch product
   useEffect(() => {
@@ -289,27 +312,27 @@ export default function ProductDetails() {
   // Add product to cart
   const handleAddToCart = () => {
     if (hasVariants && !selectedColor) {
-      alert("Please select a colour.");
+      showToast("Please select a colour.", "error");
       return;
     }
 
     if (hasVariants && !selectedSize) {
-      alert("Please select a size.");
+      showToast("Please select a size.", "error");
       return;
     }
 
     if (!hasVariants && sizes.length > 0 && !selectedSize) {
-      alert("Please select a size.");
+      showToast("Please select a size.", "error");
       return;
     }
 
     if (!isInStock) {
-      alert("Sorry, this selection is out of stock.");
+      showToast("Sorry, this selection is out of stock.", "error");
       return;
     }
 
     if (quantity < 1 || quantity > stock) {
-      alert("Requested quantity is not available.");
+      showToast("Requested quantity is not available.", "error");
       return;
     }
 
@@ -324,10 +347,11 @@ export default function ProductDetails() {
     });
 
     if (result?.success) {
-      alert(`${product.name} added to cart!`);
+      showToast(`${product.name} added to cart!`);
     } else {
-      alert(
-        result?.message || "Unable to add this product to cart."
+      showToast(
+        result?.message || "Unable to add this product to cart.",
+        "error"
       );
     }
   };
@@ -351,6 +375,49 @@ export default function ProductDetails() {
 
   return (
     <main className="min-h-screen bg-[#0b0b0b] text-white px-6 md:px-10 py-16">
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-24 right-4 md:right-8 z-[9999] w-[calc(100%-2rem)] max-w-sm bg-[#171717] border border-[#d6bd91] shadow-2xl p-4 flex items-center gap-3"
+        >
+          {toast.type === "success" ? (
+            <CheckCircle
+              size={26}
+              className="text-[#d6bd91] shrink-0"
+            />
+          ) : (
+            <AlertCircle
+              size={26}
+              className="text-red-400 shrink-0"
+            />
+          )}
+
+          <div className="flex-1 min-w-0">
+            <p className="text-[#d6bd91] text-sm font-medium">
+              {toast.type === "success"
+                ? "Added to Cart"
+                : "Attention"}
+            </p>
+
+            <p className="text-gray-300 text-xs mt-1 break-words">
+              {toast.message}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close notification"
+            onClick={() => setToast(null)}
+            className="text-gray-400 hover:text-white transition"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
       <div className="max-w-7xl mx-auto">
 
         <Link

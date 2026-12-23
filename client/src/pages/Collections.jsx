@@ -46,7 +46,7 @@ export default function Collections() {
     <main className="min-h-screen bg-[#0b0b0b] text-white">
 
       {/* Hero Section */}
-      <section className="relative min-h-[420px] md:min-h-[520px] flex items-center justify-center text-center px-6 overflow-hidden">
+      <section className="relative min-h-[520px] md:min-h-[620px] flex items-center justify-center text-center px-6 overflow-hidden">
 
         <img
           src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1800"
@@ -190,5 +190,3 @@ export default function Collections() {
     </main>
   );
 }
-
-

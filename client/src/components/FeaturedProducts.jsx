@@ -1,12 +1,6 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ShoppingBag,
-  Heart,
-  ArrowRight,
-  LoaderCircle,
-} from "lucide-react";
+import { Heart, ArrowRight, LoaderCircle } from "lucide-react";
 import { useCart } from "../context/CartContext";
 
 const API_URL =
@@ -14,8 +8,6 @@ const API_URL =
 
 export default function FeaturedProducts() {
   const {
-    addToCart,
-    wishlist,
     addToWishlist,
     removeFromWishlist,
     isInWishlist,
@@ -27,7 +19,6 @@ export default function FeaturedProducts() {
   const [message, setMessage] = useState("");
   const [processingId, setProcessingId] = useState(null);
 
-  // Fetch real products
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -52,7 +43,38 @@ export default function FeaturedProducts() {
             product.isAvailable !== false
         );
 
-        setProducts(availableProducts.slice(0, 4));
+        // Select one product from each category
+        const categories = [
+          "Men",
+          "Women",
+          "Shoes",
+          "Accessories",
+        ];
+
+        const featured = categories
+          .map((category) =>
+            availableProducts.find(
+              (product) => product.category === category
+            )
+          )
+          .filter(Boolean);
+
+        // Prevent duplicate products
+        const selectedIds = new Set(
+          featured.map((product) => product._id)
+        );
+
+        // Fill remaining slots if a category is unavailable
+        for (const product of availableProducts) {
+          if (featured.length === 4) break;
+
+          if (!selectedIds.has(product._id)) {
+            featured.push(product);
+            selectedIds.add(product._id);
+          }
+        }
+
+        setProducts(featured);
       } catch (err) {
         setError(err.message || "Something went wrong.");
       } finally {
@@ -63,24 +85,6 @@ export default function FeaturedProducts() {
     fetchProducts();
   }, []);
 
-  // Add to cart
-  const handleAddToCart = (product) => {
-    const result = addToCart({
-      ...product,
-      id: product._id,
-      image: product.image,
-      selectedColor: "",
-      selectedSize: "",
-      stock: Number(product.stock),
-      quantity: 1,
-    });
-
-    setMessage(
-      result?.message || "Unable to add product."
-    );
-  };
-
-  // Toggle wishlist
   const handleWishlist = async (productId) => {
     if (processingId) return;
 
@@ -88,16 +92,14 @@ export default function FeaturedProducts() {
     setMessage("");
 
     try {
-      const alreadySaved = isInWishlist(productId);
+      const saved = isInWishlist(productId);
 
-      const result = alreadySaved
+      const result = saved
         ? await removeFromWishlist(productId)
         : await addToWishlist(productId);
 
-      setMessage(
-        result?.message || "Unable to update wishlist."
-      );
-    } catch (err) {
+      setMessage(result?.message || "Wishlist updated.");
+    } catch {
       setMessage("Unable to update wishlist.");
     } finally {
       setProcessingId(null);
@@ -105,46 +107,39 @@ export default function FeaturedProducts() {
   };
 
   return (
-    <section className="bg-[#0b0b0b] text-white px-6 md:px-10 py-24">
+    <section className="bg-[#0b0b0b] text-white px-5 md:px-10 py-16 md:py-24">
       <div className="max-w-7xl mx-auto">
 
         {/* Section Heading */}
-        <div className="flex justify-between items-end mb-12">
-          <div>
-            <p className="text-[#d6bd91] uppercase tracking-[0.3em] text-xs mb-4">
-              Carefully Selected
-            </p>
+        <div className="text-center mb-12">
+          <p className="text-[#d6bd91] uppercase tracking-[0.3em] text-xs mb-4">
+            Carefully Selected
+          </p>
 
-            <h2 className="font-['Cormorant_Garamond'] text-5xl md:text-6xl">
-              Featured Products
-            </h2>
+          <h2 className="font-['Cormorant_Garamond'] text-5xl md:text-6xl">
+            Featured Products
+          </h2>
 
-            <p className="text-gray-500 text-sm mt-4">
-              Discover pieces selected for your personal style.
-            </p>
-          </div>
-
-          <Link
-            to="/products"
-            className="hidden md:flex items-center gap-3 text-xs uppercase tracking-widest border-b border-[#d6bd91] pb-2 hover:text-[#d6bd91] transition"
-          >
-            View All Products
-            <ArrowRight size={15} />
-          </Link>
+          <p className="text-gray-400 text-sm mt-4">
+            Discover pieces selected for your personal style.
+          </p>
         </div>
 
-        {/* Feedback Message */}
+        {/* Wishlist Feedback */}
         {message && (
-          <p className="text-center text-[#d6bd91] text-sm mb-6">
+          <p
+            role="status"
+            className="text-center text-[#d6bd91] text-sm mb-6"
+          >
             {message}
           </p>
         )}
 
         {/* Loading */}
         {loading && (
-          <div className="flex justify-center items-center py-24">
+          <div className="flex justify-center py-20">
             <LoaderCircle
-              size={30}
+              size={32}
               className="text-[#d6bd91] animate-spin"
             />
           </div>
@@ -152,139 +147,131 @@ export default function FeaturedProducts() {
 
         {/* Error */}
         {!loading && error && (
-          <div className="text-center py-16">
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
+          <p className="text-center text-red-400 py-12">
+            {error}
+          </p>
         )}
 
-        {/* Products */}
+        {/* Featured Product Cards */}
         {!loading && !error && products.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
 
             {products.map((product) => {
               const productId = product._id;
               const saved = isInWishlist(productId);
               const isProcessing = processingId === productId;
 
-              const hasVariants =
-                Array.isArray(product.variants) &&
-                product.variants.length > 0;
-
               return (
-                <div key={productId} className="group">
+                <article
+                  key={productId}
+                  className="group relative overflow-hidden rounded-xl border border-[#d6bd91]/35 bg-[#171717] transition-all duration-500 hover:border-[#d6bd91] hover:shadow-[0_0_25px_rgba(214,189,145,0.15)]"
+                >
 
-                  {/* Product Image */}
-                  <div className="relative h-[360px] overflow-hidden bg-[#171717]">
+                  {/* Full Image Card */}
+                  <Link
+                    to={`/products/${productId}`}
+                    className="relative block aspect-[3/4] overflow-hidden"
+                  >
 
-                    <Link
-                      to={`/products/${productId}`}
-                      className="block w-full h-full"
-                    >
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition duration-700 group-hover:scale-110"
-                      />
-                    </Link>
+                    {/* Product Image */}
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
 
-                    {/* Wishlist */}
-                    <button
-                      type="button"
-                      onClick={() => handleWishlist(productId)}
-                      disabled={isProcessing}
-                      aria-label={
-                        saved
-                          ? "Remove from wishlist"
-                          : "Add to wishlist"
-                      }
-                      className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-black/70 backdrop-blur-sm flex items-center justify-center border border-white/10 hover:border-[#d6bd91] transition disabled:opacity-50"
-                    >
-                      {isProcessing ? (
-                        <LoaderCircle
-                          size={18}
-                          className="animate-spin text-[#d6bd91]"
-                        />
-                      ) : (
-                        <Heart
-                          size={19}
-                          className={
-                            saved
-                              ? "fill-red-500 text-red-500"
-                              : "text-white hover:text-red-400"
-                          }
-                        />
-                      )}
-                    </button>
+                    {/* Bottom Gradient Only */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
 
-                    {/* Product Label */}
-                    <span className="absolute top-4 left-4 bg-[#d6bd91] text-black text-[9px] tracking-widest px-3 py-2">
-                      {product.isAvailable !== false
-                        ? "AVAILABLE"
-                        : "OUT OF STOCK"}
-                    </span>
+                    {/* Product Details */}
+                    <div className="absolute bottom-0 left-0 right-0 p-5">
 
-                    {/* View / Add to Cart */}
-                    <div className="absolute bottom-0 left-0 right-0 flex">
+                      <p className="text-[#d6bd91] uppercase tracking-[0.2em] text-[10px] mb-2">
+                        {product.category}
+                      </p>
 
-                      <Link
-                        to={`/products/${productId}`}
-                        className="w-full bg-[#d6bd91] text-black py-4 flex items-center justify-center gap-2 text-xs uppercase tracking-widest translate-y-full group-hover:translate-y-0 transition duration-300"
-                      >
-                        <ShoppingBag size={16} />
-                        {hasVariants ? "Choose Options" : "View Product"}
-                      </Link>
-
-                    </div>
-                  </div>
-
-                  {/* Product Details */}
-                  <div className="pt-5">
-                    <p className="text-gray-500 text-xs mb-2 uppercase tracking-wider">
-                      {product.category}
-                    </p>
-
-                    <Link to={`/products/${productId}`}>
-                      <h3 className="font-['Cormorant_Garamond'] text-2xl hover:text-[#d6bd91] transition">
+                      <h3 className="font-['Cormorant_Garamond'] text-3xl leading-tight text-white">
                         {product.name}
                       </h3>
-                    </Link>
 
-                    <p className="text-[#d6bd91] mt-3 text-sm">
-                      LKR{" "}
-                      {Number(product.price || 0).toLocaleString("en-LK")}
-                    </p>
+                      <p className="text-[#d6bd91] text-base font-medium mt-2">
+                        LKR{" "}
+                        {Number(product.price || 0).toLocaleString("en-LK")}
+                      </p>
 
-                    <p className="text-gray-500 text-xs mt-2">
-                      {Number(product.stock)} items available
-                    </p>
-                  </div>
-                </div>
+                      <div className="mt-4 flex items-center gap-2 text-xs uppercase tracking-[0.15em] text-white">
+                        <span className="border-b border-[#d6bd91] pb-1">
+                          View Product
+                        </span>
+
+                        <ArrowRight
+                          size={15}
+                          className="text-[#d6bd91] transition-transform duration-300 group-hover:translate-x-1"
+                        />
+                      </div>
+
+                    </div>
+                  </Link>
+
+                  {/* Wishlist Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleWishlist(productId)}
+                    disabled={isProcessing}
+                    aria-label={
+                      saved
+                        ? "Remove from wishlist"
+                        : "Add to wishlist"
+                    }
+                    aria-pressed={saved}
+                    className="absolute top-4 right-4 z-10 flex items-center justify-center w-10 h-10 rounded-full bg-black/70 border border-[#d6bd91]/40 hover:border-[#d6bd91] transition-colors disabled:opacity-50"
+                  >
+                    {isProcessing ? (
+                      <LoaderCircle
+                        size={18}
+                        className="animate-spin text-[#d6bd91]"
+                      />
+                    ) : (
+                      <Heart
+                        size={19}
+                        className={
+                          saved
+                            ? "fill-red-500 text-red-500"
+                            : "text-white"
+                        }
+                      />
+                    )}
+                  </button>
+
+                </article>
               );
             })}
+
           </div>
         )}
 
         {/* Empty State */}
         {!loading && !error && products.length === 0 && (
-          <div className="text-center py-20">
+          <div className="text-center py-16">
             <p className="font-['Cormorant_Garamond'] text-3xl">
               No Featured Products
             </p>
-            <p className="text-gray-500 text-sm mt-3">
+
+            <p className="text-gray-400 text-sm mt-3">
               Available products will appear here.
             </p>
           </div>
         )}
 
-        {/* Mobile View All */}
-        <div className="mt-12 text-center md:hidden">
+        {/* View All Products */}
+        <div className="flex justify-center mt-12">
           <Link
             to="/products"
-            className="inline-flex items-center gap-3 border border-[#d6bd91] text-[#d6bd91] px-7 py-4 text-xs uppercase tracking-widest"
+            className="inline-flex items-center gap-3 border border-[#d6bd91] text-[#d6bd91] px-7 py-4 rounded-lg text-xs uppercase tracking-widest hover:bg-[#d6bd91] hover:text-black transition-colors duration-300"
           >
             View All Products
-            <ArrowRight size={15} />
+            <ArrowRight size={16} />
           </Link>
         </div>
 

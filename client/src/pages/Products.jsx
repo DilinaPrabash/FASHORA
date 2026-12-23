@@ -1,4 +1,3 @@
-
 import { useMemo, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -8,7 +7,9 @@ import {
   Heart,
   X,
   RotateCcw,
+  ArrowUpRight,
 } from "lucide-react";
+
 import { useCart } from "../context/CartContext";
 
 const API_URL =
@@ -20,7 +21,6 @@ export default function Products() {
   const [searchParams] = useSearchParams();
 
   const {
-    wishlist,
     addToWishlist,
     removeFromWishlist,
     isInWishlist,
@@ -44,7 +44,6 @@ export default function Products() {
   const [selectedColor, setSelectedColor] = useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
 
-  // Filters are visible when the page first loads
   const [showFilters, setShowFilters] = useState(true);
 
   const [loading, setLoading] = useState(true);
@@ -108,7 +107,7 @@ export default function Products() {
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {
-    let result = products.filter((product) => {
+    const result = products.filter((product) => {
       const productName = String(product.name || "").toLowerCase();
       const description = String(product.description || "").toLowerCase();
       const searchTerm = search.trim().toLowerCase();
@@ -226,11 +225,11 @@ export default function Products() {
   };
 
   return (
-    <main className="min-h-screen bg-[#0b0b0b] text-white px-6 md:px-10 py-16">
+    <main className="min-h-screen bg-[#0b0b0b] text-white px-4 sm:px-6 md:px-10 py-10 md:py-16">
       <div className="max-w-7xl mx-auto">
 
         {/* Page Heading */}
-        <div className="text-center mb-14">
+        <div className="text-center mb-10 md:mb-14">
           <p className="text-[#d6bd91] text-xs tracking-[0.3em] uppercase mb-4">
             Explore Our Collection
           </p>
@@ -248,7 +247,10 @@ export default function Products() {
 
         {/* Wishlist Message */}
         {wishlistMessage && (
-          <div className="text-center mb-6">
+          <div
+            role="status"
+            className="text-center mb-6"
+          >
             <p className="text-[#d6bd91] text-sm">
               {wishlistMessage}
             </p>
@@ -270,11 +272,12 @@ export default function Products() {
               placeholder="Search products..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-[#151515] border border-white/10 pl-12 pr-10 py-3 text-sm outline-none focus:border-[#d6bd91] transition"
+              className="w-full bg-[#151515] border border-[#d6bd91]/20 rounded-lg pl-12 pr-10 py-3 text-sm outline-none focus:border-[#d6bd91] transition"
             />
 
             {search && (
               <button
+                type="button"
                 onClick={() => setSearch("")}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
                 aria-label="Clear search"
@@ -294,7 +297,8 @@ export default function Products() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="bg-[#151515] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+              aria-label="Sort products"
+              className="bg-[#151515] border border-[#d6bd91]/20 rounded-lg px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
             >
               <option value="default">Default Sorting</option>
               <option value="low">Price: Low to High</option>
@@ -309,8 +313,9 @@ export default function Products() {
           {categories.map((category) => (
             <button
               key={category}
+              type="button"
               onClick={() => setSelectedCategory(category)}
-              className={`px-6 py-3 text-xs uppercase tracking-widest border transition ${
+              className={`px-6 py-3 rounded-lg text-xs uppercase tracking-widest border transition-all duration-300 ${
                 selectedCategory === category
                   ? "bg-[#d6bd91] text-black border-[#d6bd91]"
                   : "border-white/15 text-gray-300 hover:border-[#d6bd91] hover:text-[#d6bd91]"
@@ -322,7 +327,7 @@ export default function Products() {
         </div>
 
         {/* Advanced Filters */}
-        <div className="mb-10 border border-white/10 bg-[#111111]">
+        <div className="mb-10 border border-white/10 bg-[#111111] rounded-xl overflow-hidden">
 
           <button
             type="button"
@@ -357,7 +362,7 @@ export default function Products() {
                   placeholder="Minimum price"
                   value={minPrice}
                   onChange={(e) => setMinPrice(e.target.value)}
-                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                  className="w-full bg-[#1b1b1b] border border-white/10 rounded-lg px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
                 />
               </div>
 
@@ -373,7 +378,7 @@ export default function Products() {
                   placeholder="Maximum price"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
-                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                  className="w-full bg-[#1b1b1b] border border-white/10 rounded-lg px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
                 />
               </div>
 
@@ -386,7 +391,7 @@ export default function Products() {
                 <select
                   value={selectedColor}
                   onChange={(e) => setSelectedColor(e.target.value)}
-                  className="w-full bg-[#1b1b1b] border border-white/10 px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
+                  className="w-full bg-[#1b1b1b] border border-white/10 rounded-lg px-4 py-3 text-sm outline-none focus:border-[#d6bd91]"
                 >
                   <option value="">All Colors</option>
 
@@ -404,7 +409,7 @@ export default function Products() {
                   Availability
                 </label>
 
-                <label className="flex items-center gap-3 bg-[#1b1b1b] border border-white/10 px-4 py-3 cursor-pointer">
+                <label className="flex items-center gap-3 bg-[#1b1b1b] border border-white/10 rounded-lg px-4 py-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={inStockOnly}
@@ -442,8 +447,9 @@ export default function Products() {
             </p>
 
             <button
+              type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 border border-[#d6bd91] text-[#d6bd91] px-6 py-3 text-xs uppercase tracking-widest"
+              className="mt-6 border border-[#d6bd91] text-[#d6bd91] px-6 py-3 text-xs uppercase tracking-widest rounded-lg"
             >
               Try Again
             </button>
@@ -453,6 +459,7 @@ export default function Products() {
         {/* Products */}
         {!loading && !error && (
           <>
+            {/* Results Header */}
             <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
               <p className="text-gray-400 text-xs">
                 Showing {filteredProducts.length} of {products.length} products
@@ -460,6 +467,7 @@ export default function Products() {
 
               {hasActiveFilters && (
                 <button
+                  type="button"
                   onClick={clearFilters}
                   className="flex items-center gap-2 text-xs text-[#d6bd91] hover:text-white transition"
                 >
@@ -470,21 +478,35 @@ export default function Products() {
             </div>
 
             {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
+
+              /* Premium Product Grid */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 md:gap-6">
+
                 {filteredProducts.map((product) => {
                   const saved = isInWishlist(product._id);
 
+                  const isAvailable =
+                    Number(product.stock) > 0 &&
+                    product.isAvailable !== false;
+
                   return (
-                    <div key={product._id} className="group">
+                    <article
+                      key={product._id}
+                      className="group relative flex flex-col rounded-2xl overflow-hidden bg-[#151515] border border-[#d6bd91]/25 transition-all duration-300 hover:border-[#d6bd91]/80 hover:shadow-[0_0_25px_rgba(214,189,145,0.12)]"
+                    >
 
                       {/* Product Image */}
-                      <div className="relative h-[360px] overflow-hidden bg-[#171717]">
-                        <Link to={`/products/${product._id}`}>
+                      <div className="relative overflow-hidden bg-[#1c1c1c] aspect-[4/5]">
+
+                        <Link
+                          to={`/products/${product._id}`}
+                          className="block w-full h-full"
+                        >
                           <img
                             src={product.image}
                             alt={product.name}
                             loading="lazy"
-                            className="w-full h-full object-cover transition duration-700 group-hover:scale-110"
+                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                           />
                         </Link>
 
@@ -498,53 +520,95 @@ export default function Products() {
                               ? "Remove from wishlist"
                               : "Add to wishlist"
                           }
-                          className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-black/70 backdrop-blur-sm flex items-center justify-center border border-white/10 hover:border-[#d6bd91] transition disabled:opacity-50"
+                          aria-pressed={saved}
+                          className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-black/75 backdrop-blur-sm flex items-center justify-center border border-[#d6bd91]/30 hover:border-[#d6bd91] transition-all duration-300 disabled:opacity-50"
                         >
                           <Heart
-                            size={20}
+                            size={19}
                             className={
                               saved
                                 ? "fill-red-500 text-red-500"
-                                : "text-white hover:text-red-400"
+                                : "text-white"
                             }
                           />
                         </button>
 
-                        {/* View Product */}
+                        {/* View Product Overlay */}
                         <Link
                           to={`/products/${product._id}`}
-                          className="absolute bottom-0 left-0 right-0 bg-[#d6bd91] text-black py-4 flex items-center justify-center gap-2 text-xs uppercase tracking-widest translate-y-full group-hover:translate-y-0 transition duration-300"
+                          className="absolute bottom-3 left-3 right-3 bg-[#d6bd91] text-black py-3 rounded-lg flex items-center justify-center gap-2 text-xs uppercase tracking-widest font-semibold opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 focus:opacity-100 focus:translate-y-0 transition-all duration-300"
                         >
-                          <ShoppingBag size={16} />
+                          <ShoppingBag size={15} />
                           View Product
+                          <ArrowUpRight size={14} />
                         </Link>
                       </div>
 
-                      {/* Product Details */}
-                      <div className="pt-5">
-                        <p className="text-gray-500 text-xs mb-2">
-                          {product.category}
-                        </p>
+                      {/* Premium Product Details */}
+                      <div className="p-4 md:p-5 flex flex-col flex-1">
 
-                        <h3 className="font-['Cormorant_Garamond'] text-2xl">
+                        {/* Category and Stock */}
+                        <div className="flex items-center justify-between gap-2 mb-3">
+
+                          <p className="text-[#d6bd91] text-[10px] uppercase tracking-[0.2em]">
+                            {product.category}
+                          </p>
+
+                          <span
+                            className={`flex items-center gap-1.5 text-[10px] ${
+                              isAvailable
+                                ? "text-green-400"
+                                : "text-red-400"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isAvailable
+                                  ? "bg-green-400"
+                                  : "bg-red-400"
+                              }`}
+                            />
+
+                            {isAvailable ? "In Stock" : "Out of Stock"}
+                          </span>
+                        </div>
+
+                        {/* Product Name */}
+                        <Link
+                          to={`/products/${product._id}`}
+                          className="font-['Cormorant_Garamond'] text-2xl leading-tight text-white hover:text-[#d6bd91] transition-colors duration-300"
+                        >
                           {product.name}
-                        </h3>
+                        </Link>
 
-                        <p className="text-[#d6bd91] mt-2 text-sm">
-                          LKR {Number(product.price || 0).toLocaleString("en-LK")}
-                        </p>
+                        {/* Gold Divider */}
+                        <div className="h-px bg-[#d6bd91]/20 my-3" />
 
-                        <p className="text-gray-500 text-xs mt-2">
-                          {Number(product.stock) > 0 && product.isAvailable !== false
-                            ? `${product.stock} items available`
-                            : "Out of Stock"}
-                        </p>
+                        {/* Product Price */}
+                        <div className="mt-auto flex items-center justify-between gap-2">
+
+                          <p className="text-[#d6bd91] text-lg font-medium">
+                            LKR {Number(product.price || 0).toLocaleString("en-LK")}
+                          </p>
+
+                          <Link
+                            to={`/products/${product._id}`}
+                            aria-label={`View ${product.name}`}
+                            className="w-8 h-8 rounded-full border border-[#d6bd91]/30 text-[#d6bd91] flex items-center justify-center hover:bg-[#d6bd91] hover:text-black transition-all duration-300"
+                          >
+                            <ArrowUpRight size={16} />
+                          </Link>
+
+                        </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
+
             ) : (
+
+              /* Empty State */
               <div className="text-center py-24">
                 <h3 className="font-['Cormorant_Garamond'] text-3xl">
                   No Products Found
@@ -555,8 +619,9 @@ export default function Products() {
                 </p>
 
                 <button
+                  type="button"
                   onClick={clearFilters}
-                  className="mt-6 inline-flex items-center gap-2 border border-[#d6bd91] text-[#d6bd91] px-6 py-3 text-xs uppercase tracking-widest hover:bg-[#d6bd91] hover:text-black transition"
+                  className="mt-6 inline-flex items-center gap-2 border border-[#d6bd91] text-[#d6bd91] px-6 py-3 text-xs uppercase tracking-widest rounded-lg hover:bg-[#d6bd91] hover:text-black transition"
                 >
                   <RotateCcw size={14} />
                   Clear Filters

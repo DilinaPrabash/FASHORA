@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from "react";
 import {
   Send,
@@ -27,58 +26,109 @@ const suggestions = [
   {
     icon: Shirt,
     title: "Date Night",
-    description: "An elegant look for your evening",
+    description: "An elegant evening look",
     message: "Suggest a stylish outfit for a date night.",
   },
   {
     icon: Sparkles,
     title: "Casual Style",
-    description: "Comfortable everyday fashion",
+    description: "Everyday fashion",
     message: "Suggest a comfortable and stylish casual outfit.",
   },
   {
     icon: Heart,
     title: "Special Occasion",
-    description: "Make your special day memorable",
+    description: "A memorable look",
     message: "Suggest an elegant outfit for a special occasion.",
   },
 ];
 
+const welcomeMessages = {
+  Women:
+    "Welcome to FASHORA AI Fashion Stylist! ✨\n\nI'll help you explore women's fashion and matching unisex pieces. What occasion are we styling for?",
+
+  Men:
+    "Welcome to FASHORA AI Fashion Stylist! ✨\n\nI'll help you explore men's fashion and matching unisex pieces. What occasion are we styling for?",
+
+  All:
+    "Welcome to FASHORA AI Fashion Stylist! ✨\n\nLet's explore the entire FASHORA collection. What kind of look are you searching for?",
+};
+
+const resetMessages = {
+  Women:
+    "Hello again! ✨ Let's create another beautiful look. What are we styling today?",
+
+  Men:
+    "Hello again! ✨ Let's create another stylish look. What are we styling today?",
+
+  All:
+    "Hello again! ✨ Let's discover another amazing look. What are we styling today?",
+};
+
+const getAvailableSizes = (product) => {
+  if (!Array.isArray(product.sizes)) return [];
+
+  return product.sizes.filter(
+    (size) =>
+      typeof size === "string" &&
+      size.trim() !== "" &&
+      !/^none$/i.test(size.trim())
+  );
+};
+
+const formatMessage = (content = "") => {
+  return content.split("\n").map((line, index) => {
+    const trimmedLine = line.trim();
+
+    if (!trimmedLine) {
+      return <div key={index} className="h-2" />;
+    }
+
+    const formattedLine = trimmedLine.replace(
+      /\*\*(.*?)\*\*/g,
+      "$1"
+    );
+
+    if (
+      trimmedLine.startsWith("* ") ||
+      trimmedLine.startsWith("- ")
+    ) {
+      return (
+        <div key={index} className="flex gap-2 ml-2 my-1">
+          <span className="text-[#d6bd91]">•</span>
+          <span>{formattedLine.slice(2)}</span>
+        </div>
+      );
+    }
+
+    return <p key={index}>{formattedLine}</p>;
+  });
+};
+
 export default function AIFashionStylist() {
   const { addToCart } = useCart();
 
-  // Customer preference
   const [selectedGender, setSelectedGender] = useState(null);
-
-  // Chat messages
   const [messages, setMessages] = useState([]);
-
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState({});
   const [cartFeedback, setCartFeedback] = useState({});
 
-  const messagesEndRef = useRef(null);
+  const chatAreaRef = useRef(null);
   const inputRef = useRef(null);
 
+  // Scroll only inside the chat window
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
+    const chatArea = chatAreaRef.current;
+
+    if (!chatArea) return;
+
+    chatArea.scrollTo({
+      top: chatArea.scrollHeight,
       behavior: "smooth",
-      block: "end",
     });
   }, [messages, loading]);
-
-  // Welcome messages
-  const welcomeMessages = {
-    Women:
-      "Welcome to FASHORA AI Fashion Stylist! ✨\n\nLet's discover your perfect look. I'll help you explore beautiful women's fashion and matching unisex pieces from our collection. What occasion are we styling for?",
-
-    Men:
-      "Welcome to FASHORA AI Fashion Stylist! ✨\n\nLet's discover your perfect look. I'll help you explore stylish men's fashion and matching unisex pieces from our collection. What occasion are we styling for?",
-
-    All:
-      "Welcome to FASHORA AI Fashion Stylist! ✨\n\nLet's explore the world of FASHORA together. I'll recommend styles from our entire collection. What kind of look are you searching for?",
-  };
 
   // Select customer preference
   const selectGender = (gender) => {
@@ -116,7 +166,10 @@ export default function AIFashionStylist() {
 
     setMessages((previous) => [
       ...previous,
-      { role: "user", content: message },
+      {
+        role: "user",
+        content: message,
+      },
     ]);
 
     setInput("");
@@ -138,7 +191,7 @@ export default function AIFashionStylist() {
 
       if (!response.ok || !data.success) {
         throw new Error(
-          data.message || "Unable to get a response. Please try again."
+          data.message || "Unable to get a response."
         );
       }
 
@@ -170,20 +223,9 @@ export default function AIFashionStylist() {
     }
   };
 
-  // Reset conversation but keep preference
+  // Start a new conversation
   const resetChat = () => {
     if (loading || !selectedGender) return;
-
-    const resetMessages = {
-      Women:
-        "Hello again! ✨ Let's create another beautiful look. What are we styling today?",
-
-      Men:
-        "Hello again! ✨ Let's create another stylish look. What are we styling today?",
-
-      All:
-        "Hello again! ✨ Let's discover another amazing look from FASHORA. What are we styling today?",
-    };
 
     setMessages([
       {
@@ -198,49 +240,7 @@ export default function AIFashionStylist() {
     setCartFeedback({});
   };
 
-  // Format AI response
-  const formatMessage = (content) => {
-    return content.split("\n").map((line, index) => {
-      const trimmedLine = line.trim();
-
-      if (!trimmedLine) {
-        return <div key={index} className="h-2" />;
-      }
-
-      const formattedLine = trimmedLine.replace(
-        /\*\*(.*?)\*\*/g,
-        "$1"
-      );
-
-      if (
-        trimmedLine.startsWith("* ") ||
-        trimmedLine.startsWith("- ")
-      ) {
-        return (
-          <div key={index} className="flex gap-2 ml-2 my-1">
-            <span className="text-[#d6bd91]">•</span>
-            <span>{formattedLine.slice(2)}</span>
-          </div>
-        );
-      }
-
-      return <p key={index}>{formattedLine}</p>;
-    });
-  };
-
-  // Get available sizes
-  const getAvailableSizes = (product) => {
-    if (!Array.isArray(product.sizes)) return [];
-
-    return product.sizes.filter(
-      (size) =>
-        typeof size === "string" &&
-        size.trim() !== "" &&
-        !/^none$/i.test(size.trim())
-    );
-  };
-
-  // Add product to cart
+  // Add recommended product to cart
   const handleAddToCart = (product) => {
     const sizes = getAvailableSizes(product);
 
@@ -278,7 +278,7 @@ export default function AIFashionStylist() {
     }));
   };
 
-  // Premium product card
+  // Compact premium product card
   const ProductCard = ({ product }) => {
     const sizes = getAvailableSizes(product);
     const selectedSize = selectedSizes[product.id] || "";
@@ -288,16 +288,15 @@ export default function AIFashionStylist() {
     const isAvailable = stock > 0;
 
     return (
-      <article className="group bg-[#151515] border border-white/10 rounded-2xl overflow-hidden hover:border-[#d6bd91]/50 transition-all duration-500 hover:-translate-y-1">
-
-        {/* Image */}
-        <div className="relative aspect-[4/5] overflow-hidden bg-[#202020]">
+      <article className="group bg-[#181818] border border-white/10 rounded-xl overflow-hidden hover:border-[#d6bd91]/50 transition-all duration-300">
+        {/* Product Image */}
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#202020]">
           {product.image ? (
             <img
               src={product.image}
               alt={product.name}
               loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
               onError={(event) => {
                 event.currentTarget.style.display = "none";
               }}
@@ -305,35 +304,27 @@ export default function AIFashionStylist() {
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <ShoppingBag
-                size={40}
+                size={32}
                 className="text-[#d6bd91]/40"
               />
             </div>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-
           <span
-            className={`absolute top-4 left-4 text-[9px] uppercase tracking-[0.18em] px-3 py-2 rounded-full backdrop-blur-md ${
+            className={`absolute top-2 left-2 text-[10px] px-2.5 py-1 rounded-full backdrop-blur-md ${
               isAvailable
-                ? "bg-black/70 text-green-400 border border-green-400/20"
-                : "bg-black/70 text-red-400 border border-red-400/20"
+                ? "bg-black/75 text-green-400"
+                : "bg-black/75 text-red-400"
             }`}
           >
             {isAvailable ? "● In Stock" : "● Out of Stock"}
           </span>
-
-          <div className="absolute bottom-4 left-4 flex items-center gap-2">
-            <span className="text-[9px] uppercase tracking-[0.2em] text-white/80">
-              FASHORA Selection
-            </span>
-          </div>
         </div>
 
-        {/* Details */}
-        <div className="p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-[9px] text-[#d6bd91] uppercase tracking-[0.22em]">
+        {/* Product Details */}
+        <div className="p-3 sm:p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] text-[#d6bd91] uppercase tracking-widest">
               {product.category}
             </span>
 
@@ -343,24 +334,24 @@ export default function AIFashionStylist() {
             />
           </div>
 
-          <h3 className="text-white text-base font-medium leading-6 min-h-12">
+          <h3 className="text-white text-sm font-medium leading-5">
             {product.name}
           </h3>
 
-          <p className="text-[#d6bd91] font-semibold text-lg mt-2">
+          <p className="text-[#d6bd91] font-semibold text-base mt-1">
             LKR {Number(product.price).toLocaleString("en-LK")}
           </p>
 
-          <div className="h-px bg-white/10 my-4" />
+          <div className="h-px bg-white/10 my-3" />
 
-          {/* Sizes */}
+          {/* Size Selection */}
           {sizes.length > 0 ? (
             <div>
-              <p className="text-[9px] text-gray-400 uppercase tracking-[0.2em] mb-3">
-                Select Your Size
+              <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2">
+                Select Size
               </p>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {sizes.map((size) => (
                   <button
                     key={size}
@@ -377,10 +368,10 @@ export default function AIFashionStylist() {
                         [product.id]: null,
                       }));
                     }}
-                    className={`min-w-10 h-10 px-3 rounded-lg border text-xs transition-all duration-200 disabled:opacity-40 ${
+                    className={`min-w-8 h-8 px-2 rounded-md border text-xs transition disabled:opacity-40 ${
                       selectedSize === size
                         ? "bg-[#d6bd91] text-black border-[#d6bd91]"
-                        : "bg-transparent border-white/15 text-gray-300 hover:border-[#d6bd91] hover:text-[#d6bd91]"
+                        : "border-white/15 text-gray-300 hover:border-[#d6bd91]"
                     }`}
                   >
                     {size}
@@ -389,34 +380,32 @@ export default function AIFashionStylist() {
               </div>
             </div>
           ) : (
-            <p className="text-[10px] text-gray-400">
+            <p className="text-xs text-gray-400">
               Size: <span className="text-white">One Size</span>
             </p>
           )}
 
-          {/* Stock */}
-          <p className="text-[10px] text-gray-500 mt-4">
+          <p className="text-[11px] text-gray-500 mt-3">
             {stock > 0
               ? `${stock} items available`
               : "Currently unavailable"}
           </p>
 
-          {/* Cart button */}
+          {/* Add to Cart */}
           <button
             type="button"
             onClick={() => handleAddToCart(product)}
             disabled={!isAvailable}
-            className="w-full mt-4 py-3.5 px-3 rounded-lg bg-[#d6bd91] text-black text-[10px] uppercase tracking-[0.17em] font-semibold flex items-center justify-center gap-2 hover:bg-white transition-all duration-300 disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed"
+            className="w-full mt-3 py-2.5 px-3 rounded-lg bg-[#d6bd91] text-black text-xs uppercase tracking-wider font-semibold flex items-center justify-center gap-2 hover:bg-white transition disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed"
           >
-            <ShoppingBag size={15} />
+            <ShoppingBag size={14} />
             {isAvailable ? "Add to Cart" : "Out of Stock"}
             {isAvailable && <ArrowRight size={14} />}
           </button>
 
-          {/* Feedback */}
           {feedback?.message && (
             <p
-              className={`text-[10px] mt-3 text-center ${
+              className={`text-xs mt-2 text-center ${
                 feedback.type === "success"
                   ? "text-green-400"
                   : "text-red-400"
@@ -435,51 +424,47 @@ export default function AIFashionStylist() {
 
   return (
     <div className="min-h-screen bg-[#0b0b0b] text-white">
-
-      {/* Page Header */}
+      {/* Compact Page Header */}
       <section className="relative overflow-hidden border-b border-white/10">
-        <div className="absolute w-72 h-72 bg-[#d6bd91]/5 blur-[100px] rounded-full -top-32 left-1/2 -translate-x-1/2" />
+        <div className="absolute w-56 h-56 bg-[#d6bd91]/5 blur-[90px] rounded-full -top-24 left-1/2 -translate-x-1/2 pointer-events-none" />
 
-        <div className="relative max-w-7xl mx-auto px-5 md:px-10 py-14 md:py-20 text-center">
-          <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 rounded-full border border-[#d6bd91]/40 bg-[#d6bd91]/10 flex items-center justify-center shadow-[0_0_40px_rgba(214,189,145,0.08)]">
-              <Sparkles size={29} className="text-[#d6bd91]" />
+        <div className="relative max-w-5xl mx-auto px-5 py-7 md:py-9 text-center">
+          <div className="flex justify-center mb-3">
+            <div className="w-11 h-11 rounded-full border border-[#d6bd91]/30 bg-[#d6bd91]/10 flex items-center justify-center">
+              <Sparkles
+                size={22}
+                className="text-[#d6bd91]"
+              />
             </div>
           </div>
 
-          <p className="text-[#d6bd91] text-[10px] md:text-xs tracking-[0.4em] uppercase mb-4">
-            Your Personal Fashion Experience
+          <p className="text-[#d6bd91] text-[10px] tracking-[0.3em] uppercase mb-2">
+            Personal Fashion Experience
           </p>
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-wide">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-wide">
             AI Fashion{" "}
             <span className="text-[#d6bd91]">Stylist</span>
           </h1>
 
-          <p className="text-gray-400 mt-5 text-sm md:text-base max-w-xl mx-auto leading-7">
-            Discover your personal style with intelligent fashion
-            recommendations curated from the FASHORA collection.
+          <p className="text-gray-400 mt-2 text-sm max-w-lg mx-auto leading-6">
+            Discover your personal style with intelligent
+            recommendations from the FASHORA collection.
           </p>
-
-          <div className="flex items-center justify-center gap-3 mt-7">
-            <span className="h-px w-10 bg-[#d6bd91]/40" />
-            <span className="text-[#d6bd91]/70 text-[9px] uppercase tracking-[0.3em]">
-              Style begins with you
-            </span>
-            <span className="h-px w-10 bg-[#d6bd91]/40" />
-          </div>
         </div>
       </section>
 
-      {/* Chat */}
-      <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        <div className="border border-white/10 rounded-2xl overflow-hidden bg-[#111111] shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
-
+      {/* Chat Container */}
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 md:py-7">
+        <div className="border border-white/10 rounded-2xl overflow-hidden bg-[#111111] shadow-[0_15px_50px_rgba(0,0,0,0.3)]">
           {/* Chat Header */}
-          <div className="flex items-center justify-between px-5 md:px-7 py-5 border-b border-white/10 bg-[#151515]">
+          <div className="flex items-center justify-between gap-2 px-4 md:px-5 py-3 border-b border-white/10 bg-[#151515]">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
-                <Bot className="text-[#d6bd91]" size={22} />
+              <div className="w-10 h-10 shrink-0 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
+                <Bot
+                  className="text-[#d6bd91]"
+                  size={20}
+                />
               </div>
 
               <div>
@@ -487,26 +472,27 @@ export default function AIFashionStylist() {
                   FASHORA Stylist
                 </h2>
 
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-1.5 mt-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
 
-                  <span className="text-[10px] text-gray-500 tracking-wide">
+                  <span className="text-[10px] text-gray-400">
                     AI Assistant
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-
+            <div className="flex items-center gap-3">
               {selectedGender && (
                 <button
                   type="button"
                   onClick={changePreference}
                   disabled={loading}
-                  className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-gray-400 hover:text-[#d6bd91] transition disabled:opacity-40"
+                  title="Change Style"
+                  aria-label="Change Style"
+                  className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-400 hover:text-[#d6bd91] transition disabled:opacity-40"
                 >
-                  <Sparkles size={14} />
+                  <Sparkles size={15} />
                   <span className="hidden sm:inline">
                     Change Style
                   </span>
@@ -517,28 +503,38 @@ export default function AIFashionStylist() {
                 type="button"
                 onClick={resetChat}
                 disabled={loading || !selectedGender}
-                className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-gray-400 hover:text-[#d6bd91] transition disabled:opacity-40"
+                title="New Chat"
+                aria-label="New Chat"
+                className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-400 hover:text-[#d6bd91] transition disabled:opacity-40"
               >
-                <RotateCcw size={14} />
-                <span className="hidden sm:inline">New Chat</span>
+                <RotateCcw size={15} />
+                <span className="hidden sm:inline">
+                  New Chat
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Message Area */}
-          <div className="h-[500px] md:h-[620px] overflow-y-auto p-4 sm:p-6 md:p-8 space-y-7">
+          {/* Compact Scrollable Message Area */}
+          <div
+            ref={chatAreaRef}
+            className="h-[320px] sm:h-[360px] md:h-[400px] overflow-y-auto overscroll-contain p-4 md:p-5 space-y-5"
+          >
             {messages.map((message, index) => (
               <div
                 key={index}
-                className={`flex gap-3 ${
+                className={`flex gap-2.5 ${
                   message.role === "user"
                     ? "justify-end"
                     : "justify-start"
                 }`}
               >
                 {message.role === "assistant" && (
-                  <div className="w-9 h-9 shrink-0 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
-                    <Bot size={18} className="text-[#d6bd91]" />
+                  <div className="w-8 h-8 shrink-0 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
+                    <Bot
+                      size={16}
+                      className="text-[#d6bd91]"
+                    />
                   </div>
                 )}
 
@@ -549,8 +545,9 @@ export default function AIFashionStylist() {
                       : "max-w-[85%] md:max-w-[75%]"
                   }
                 >
+                  {/* Message Bubble */}
                   <div
-                    className={`px-4 sm:px-5 py-4 rounded-2xl text-sm leading-7 ${
+                    className={`px-4 py-3 rounded-xl text-sm leading-6 ${
                       message.role === "user"
                         ? "bg-[#d6bd91] text-black rounded-br-sm"
                         : "bg-[#1a1a1a] border border-white/5 text-gray-300 rounded-bl-sm"
@@ -564,26 +561,26 @@ export default function AIFashionStylist() {
                   {/* Product Recommendations */}
                   {message.role === "assistant" &&
                     message.products?.length > 0 && (
-                      <div className="mt-7">
-                        <div className="flex items-center justify-between mb-5">
+                      <div className="mt-4">
+                        <div className="flex items-center justify-between gap-2 mb-3">
                           <div>
                             <div className="flex items-center gap-2">
                               <Sparkles
-                                size={16}
+                                size={15}
                                 className="text-[#d6bd91]"
                               />
 
-                              <h3 className="text-xs text-[#d6bd91] uppercase tracking-[0.2em]">
+                              <h3 className="text-xs text-[#d6bd91] uppercase tracking-wider">
                                 Recommended for you
                               </h3>
                             </div>
 
-                            <p className="text-[10px] text-gray-500 mt-2">
-                              Handpicked from the FASHORA collection
+                            <p className="text-[10px] text-gray-500 mt-1">
+                              From the FASHORA collection
                             </p>
                           </div>
 
-                          <span className="text-[10px] text-gray-500 border border-white/10 px-3 py-1.5 rounded-full">
+                          <span className="text-[10px] text-gray-400 border border-white/10 px-2.5 py-1 rounded-full">
                             {message.products.length}{" "}
                             {message.products.length === 1
                               ? "Item"
@@ -591,7 +588,7 @@ export default function AIFashionStylist() {
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                           {message.products.map((product) => (
                             <ProductCard
                               key={product.id}
@@ -604,8 +601,11 @@ export default function AIFashionStylist() {
                 </div>
 
                 {message.role === "user" && (
-                  <div className="w-9 h-9 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center">
-                    <User size={17} className="text-gray-300" />
+                  <div className="w-8 h-8 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center">
+                    <User
+                      size={16}
+                      className="text-gray-300"
+                    />
                   </div>
                 )}
               </div>
@@ -613,14 +613,17 @@ export default function AIFashionStylist() {
 
             {/* Loading */}
             {loading && (
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
-                  <Bot size={18} className="text-[#d6bd91]" />
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/20 flex items-center justify-center">
+                  <Bot
+                    size={16}
+                    className="text-[#d6bd91]"
+                  />
                 </div>
 
-                <div className="bg-[#1a1a1a] border border-white/5 px-5 py-4 rounded-2xl flex items-center gap-3">
+                <div className="bg-[#1a1a1a] border border-white/5 px-4 py-3 rounded-xl flex items-center gap-2">
                   <LoaderCircle
-                    size={17}
+                    size={16}
                     className="animate-spin text-[#d6bd91]"
                   />
 
@@ -630,18 +633,16 @@ export default function AIFashionStylist() {
                 </div>
               </div>
             )}
-
-            <div ref={messagesEndRef} />
           </div>
 
-          {/* Suggestions */}
+          {/* Quick Suggestions */}
           {selectedGender && messages.length === 1 && (
-            <div className="px-5 md:px-8 pb-7">
-              <p className="text-[9px] uppercase tracking-[0.25em] text-gray-500 mb-4">
+            <div className="px-4 md:px-5 pb-4">
+              <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-2">
                 Explore your style
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {suggestions.map((item) => {
                   const Icon = item.icon;
 
@@ -651,11 +652,11 @@ export default function AIFashionStylist() {
                       key={item.title}
                       onClick={() => sendMessage(item.message)}
                       disabled={loading}
-                      className="group flex items-start gap-3 p-4 text-left rounded-xl border border-white/10 bg-[#171717] hover:border-[#d6bd91]/40 hover:bg-[#d6bd91]/5 transition-all duration-300 disabled:opacity-40"
+                      className="group flex items-center gap-2.5 p-3 text-left rounded-xl border border-white/10 bg-[#171717] hover:border-[#d6bd91]/40 hover:bg-[#d6bd91]/5 transition-all duration-300 disabled:opacity-40"
                     >
-                      <div className="w-9 h-9 shrink-0 rounded-lg bg-[#d6bd91]/10 flex items-center justify-center">
+                      <div className="w-8 h-8 shrink-0 rounded-lg bg-[#d6bd91]/10 flex items-center justify-center">
                         <Icon
-                          size={17}
+                          size={16}
                           className="text-[#d6bd91]"
                         />
                       </div>
@@ -665,7 +666,7 @@ export default function AIFashionStylist() {
                           {item.title}
                         </p>
 
-                        <p className="text-[10px] text-gray-500 mt-1 leading-5">
+                        <p className="text-[10px] text-gray-500 mt-0.5">
                           {item.description}
                         </p>
                       </div>
@@ -676,14 +677,14 @@ export default function AIFashionStylist() {
             </div>
           )}
 
-          {/* Input */}
-          <div className="p-4 md:p-6 border-t border-white/10 bg-[#151515]">
+          {/* Compact Input */}
+          <div className="p-3 md:p-4 border-t border-white/10 bg-[#151515]">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
                 sendMessage();
               }}
-              className="flex items-center gap-3"
+              className="flex items-center gap-2"
             >
               <input
                 ref={inputRef}
@@ -697,119 +698,104 @@ export default function AIFashionStylist() {
                 }
                 maxLength={500}
                 disabled={loading || !selectedGender}
-                className="flex-1 min-w-0 bg-[#202020] border border-white/10 rounded-xl px-4 py-4 text-sm text-white placeholder-gray-500 outline-none focus:border-[#d6bd91]/60 transition disabled:opacity-50"
+                className="flex-1 min-w-0 bg-[#202020] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none focus:border-[#d6bd91]/60 transition disabled:opacity-50"
               />
 
               <button
                 type="submit"
                 disabled={!input.trim() || loading || !selectedGender}
-                className="w-12 h-12 shrink-0 rounded-xl bg-[#d6bd91] text-black flex items-center justify-center hover:bg-white transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-11 h-11 shrink-0 rounded-xl bg-[#d6bd91] text-black flex items-center justify-center hover:bg-white transition disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Send message"
               >
-                <Send size={18} />
+                <Send size={17} />
               </button>
             </form>
 
-            <p className="text-center text-[9px] text-gray-600 mt-3 tracking-wide">
+            <p className="text-center text-[10px] text-gray-500 mt-2">
               AI-powered personal styling · FASHORA
             </p>
           </div>
         </div>
       </main>
 
-      {/* Welcome Selection Modal */}
+      {/* Style Selection Modal */}
       {!selectedGender && (
-        <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-[#111111] border border-[#d6bd91]/30 rounded-3xl overflow-hidden shadow-[0_20px_100px_rgba(0,0,0,0.8)] my-auto">
+        <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-[#111111] border border-[#d6bd91]/30 rounded-2xl overflow-hidden shadow-[0_20px_80px_rgba(0,0,0,0.8)] my-auto">
+            <div className="absolute w-48 h-48 bg-[#d6bd91]/10 blur-[80px] rounded-full -top-24 left-1/2 -translate-x-1/2 pointer-events-none" />
 
-            {/* Decorative Background */}
-            <div className="absolute w-72 h-72 bg-[#d6bd91]/10 blur-[100px] rounded-full -top-32 left-1/2 -translate-x-1/2 pointer-events-none" />
-
-            <div className="relative p-6 sm:p-10">
-
+            <div className="relative p-5 sm:p-7">
               {/* Logo */}
-              <div className="text-center mb-8">
-                <h2 className="text-3xl sm:text-4xl font-semibold tracking-[0.2em] text-[#d6bd91]">
+              <div className="text-center mb-5">
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[0.2em] text-[#d6bd91]">
                   FASHORA
                 </h2>
 
-                <p className="text-[9px] tracking-[0.4em] text-gray-500 mt-2">
+                <p className="text-[9px] tracking-[0.3em] text-gray-500 mt-1">
                   AI FASHION STYLIST
                 </p>
               </div>
 
-              {/* Welcome Text */}
-              <div className="text-center mb-8">
+              {/* Welcome */}
+              <div className="text-center mb-5">
                 <Sparkles
-                  size={24}
-                  className="text-[#d6bd91] mx-auto mb-4"
+                  size={20}
+                  className="text-[#d6bd91] mx-auto mb-2"
                 />
 
-                <h1 className="text-2xl sm:text-3xl text-white font-medium">
+                <h1 className="text-xl sm:text-2xl text-white font-medium">
                   Discover Your Style
                 </h1>
 
-                <p className="text-gray-400 text-sm mt-3 leading-6 max-w-md mx-auto">
+                <p className="text-gray-400 text-sm mt-2 leading-5">
                   Let's create something beautiful together.
+                  <br />
                   Who are we styling today?
                 </p>
               </div>
 
-              {/* Gender Options */}
-              <div className="grid grid-cols-2 gap-4">
-
-                {/* Women */}
+              {/* Style Options */}
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => selectGender("Women")}
-                  className="group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#382b2c] to-[#171313] p-5 sm:p-8 text-center hover:border-[#d6bd91] hover:-translate-y-1 transition-all duration-300"
+                  className="group rounded-xl border border-white/10 bg-gradient-to-br from-[#382b2c] to-[#171313] p-4 sm:p-5 text-center hover:border-[#d6bd91] transition-all duration-300"
                 >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/30 flex items-center justify-center group-hover:bg-[#d6bd91]/20 transition">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/30 flex items-center justify-center">
                     <Venus
-                      size={34}
+                      size={25}
                       className="text-[#d6bd91]"
                     />
                   </div>
 
-                  <h3 className="text-white text-lg font-medium mt-5 tracking-widest">
+                  <h3 className="text-white text-sm font-medium mt-3 tracking-widest">
                     WOMEN
                   </h3>
 
-                  <p className="text-gray-400 text-[10px] sm:text-xs mt-2">
-                    Explore Women's Fashion
+                  <p className="text-gray-400 text-[10px] sm:text-xs mt-1">
+                    Women's Fashion
                   </p>
-
-                  <ArrowRight
-                    size={16}
-                    className="text-[#d6bd91] mx-auto mt-5 opacity-0 group-hover:opacity-100 transition"
-                  />
                 </button>
 
-                {/* Men */}
                 <button
                   type="button"
                   onClick={() => selectGender("Men")}
-                  className="group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#252e38] to-[#12171c] p-5 sm:p-8 text-center hover:border-[#d6bd91] hover:-translate-y-1 transition-all duration-300"
+                  className="group rounded-xl border border-white/10 bg-gradient-to-br from-[#252e38] to-[#12171c] p-4 sm:p-5 text-center hover:border-[#d6bd91] transition-all duration-300"
                 >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/30 flex items-center justify-center group-hover:bg-[#d6bd91]/20 transition">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-[#d6bd91]/10 border border-[#d6bd91]/30 flex items-center justify-center">
                     <Mars
-                      size={34}
+                      size={25}
                       className="text-[#d6bd91]"
                     />
                   </div>
 
-                  <h3 className="text-white text-lg font-medium mt-5 tracking-widest">
+                  <h3 className="text-white text-sm font-medium mt-3 tracking-widest">
                     MEN
                   </h3>
 
-                  <p className="text-gray-400 text-[10px] sm:text-xs mt-2">
-                    Explore Men's Fashion
+                  <p className="text-gray-400 text-[10px] sm:text-xs mt-1">
+                    Men's Fashion
                   </p>
-
-                  <ArrowRight
-                    size={16}
-                    className="text-[#d6bd91] mx-auto mt-5 opacity-0 group-hover:opacity-100 transition"
-                  />
                 </button>
               </div>
 
@@ -817,15 +803,15 @@ export default function AIFashionStylist() {
               <button
                 type="button"
                 onClick={() => selectGender("All")}
-                className="w-full mt-4 py-4 rounded-xl border border-[#d6bd91]/40 bg-[#d6bd91]/5 text-[#d6bd91] hover:bg-[#d6bd91] hover:text-black transition-all duration-300"
+                className="w-full mt-3 py-3 rounded-xl border border-[#d6bd91]/40 bg-[#d6bd91]/5 text-[#d6bd91] hover:bg-[#d6bd91] hover:text-black transition-all duration-300"
               >
-                <span className="flex items-center justify-center gap-2 text-xs font-semibold tracking-[0.2em]">
-                  <Globe2 size={16} />
+                <span className="flex items-center justify-center gap-2 text-xs font-semibold tracking-wider">
+                  <Globe2 size={15} />
                   EXPLORE ALL COLLECTIONS
                 </span>
               </button>
 
-              <p className="text-center text-[9px] text-gray-600 mt-6 tracking-wider">
+              <p className="text-center text-[9px] text-gray-600 mt-4 tracking-wider">
                 YOUR STYLE. YOUR CHOICE. YOUR FASHORA.
               </p>
             </div>

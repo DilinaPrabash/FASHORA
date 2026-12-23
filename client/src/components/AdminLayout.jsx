@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
@@ -16,11 +15,15 @@ import {
   CheckCheck,
   Trash2,
   Clock,
+  Mail,
 } from "lucide-react";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
+// ===============================
+// Admin Sidebar Menu
+// ===============================
 const menuItems = [
   { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
   { name: "Products", path: "/admin/products", icon: Package },
@@ -28,6 +31,7 @@ const menuItems = [
   { name: "Customers", path: "/admin/customers", icon: Users },
   { name: "Analytics", path: "/admin/analytics", icon: ChartNoAxesCombined },
   { name: "Reports", path: "/admin/reports", icon: FileText },
+  { name: "Contact Messages", path: "/admin/contact-messages", icon: Mail },
 ];
 
 export default function AdminLayout() {
@@ -42,7 +46,9 @@ export default function AdminLayout() {
 
   const token = localStorage.getItem("token");
 
-  // Fetch notifications and unread count
+  // ===============================
+  // Fetch Notifications
+  // ===============================
   const fetchNotifications = useCallback(async () => {
     if (!token) return;
 
@@ -74,7 +80,9 @@ export default function AdminLayout() {
     }
   }, [token]);
 
-  // Initial fetch and automatic refresh every 15 seconds
+  // ===============================
+  // Auto Refresh Every 15 Seconds
+  // ===============================
   useEffect(() => {
     fetchNotifications();
 
@@ -85,7 +93,9 @@ export default function AdminLayout() {
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 
-  // Refresh when notification dropdown opens
+  // ===============================
+  // Toggle Notification Dropdown
+  // ===============================
   const handleNotificationToggle = async () => {
     const nextState = !notificationOpen;
     setNotificationOpen(nextState);
@@ -97,7 +107,9 @@ export default function AdminLayout() {
     }
   };
 
-  // Mark one notification as read
+  // ===============================
+  // Mark One Notification as Read
+  // ===============================
   const handleMarkAsRead = async (notificationId) => {
     try {
       const response = await fetch(
@@ -120,7 +132,9 @@ export default function AdminLayout() {
     }
   };
 
-  // Click notification and navigate to orders
+  // ===============================
+  // Open Order Notification
+  // ===============================
   const handleNotificationClick = async (notification) => {
     if (!notification.isRead) {
       await handleMarkAsRead(notification._id);
@@ -130,7 +144,9 @@ export default function AdminLayout() {
     navigate("/admin/orders");
   };
 
-  // Mark all notifications as read
+  // ===============================
+  // Mark All as Read
+  // ===============================
   const handleMarkAllAsRead = async () => {
     try {
       const response = await fetch(
@@ -153,7 +169,9 @@ export default function AdminLayout() {
     }
   };
 
-  // Delete notification
+  // ===============================
+  // Delete Notification
+  // ===============================
   const handleDeleteNotification = async (e, notificationId) => {
     e.stopPropagation();
 
@@ -178,7 +196,9 @@ export default function AdminLayout() {
     }
   };
 
-  // Format notification date
+  // ===============================
+  // Format Notification Date
+  // ===============================
   const formatDate = (date) => {
     if (!date) return "";
 
@@ -190,6 +210,9 @@ export default function AdminLayout() {
     });
   };
 
+  // ===============================
+  // Logout
+  // ===============================
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -210,8 +233,13 @@ export default function AdminLayout() {
       {/* Sidebar */}
       <aside
         className={`fixed lg:sticky top-0 left-0 z-50 w-64 h-screen bg-[#111111] border-r border-white/10 flex flex-col transition-transform duration-300
-        ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+        ${
+          sidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
+        }`}
       >
+        {/* Sidebar Logo */}
         <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
           <h1 className="text-2xl font-bold tracking-[0.15em] text-[#d6bd91]">
             FASHORA
@@ -220,18 +248,21 @@ export default function AdminLayout() {
           <button
             onClick={() => setSidebarOpen(false)}
             className="lg:hidden text-gray-400"
+            aria-label="Close sidebar"
           >
             <X size={22} />
           </button>
         </div>
 
+        {/* Sidebar Label */}
         <div className="px-6 py-6">
           <p className="text-xs text-gray-500 uppercase tracking-widest">
             Administration
           </p>
         </div>
 
-        <nav className="px-3 flex-1 space-y-2">
+        {/* Sidebar Navigation */}
+        <nav className="px-3 flex-1 space-y-2 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -256,6 +287,7 @@ export default function AdminLayout() {
           })}
         </nav>
 
+        {/* Sidebar Bottom */}
         <div className="p-4 border-t border-white/10 space-y-2">
           <button
             onClick={() => navigate("/")}
@@ -285,6 +317,7 @@ export default function AdminLayout() {
             <button
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden text-gray-300"
+              aria-label="Open sidebar"
             >
               <Menu size={24} />
             </button>
@@ -298,7 +331,6 @@ export default function AdminLayout() {
 
             {/* Notification Bell */}
             <div className="relative">
-
               <button
                 onClick={handleNotificationToggle}
                 className="relative w-10 h-10 flex items-center justify-center rounded-full text-gray-300 hover:text-[#d6bd91] hover:bg-white/5 transition"
@@ -323,6 +355,7 @@ export default function AdminLayout() {
                       <h3 className="font-semibold text-white">
                         Notifications
                       </h3>
+
                       <p className="text-xs text-gray-500 mt-1">
                         {unreadCount} unread notifications
                       </p>
@@ -331,6 +364,7 @@ export default function AdminLayout() {
                     <button
                       onClick={() => setNotificationOpen(false)}
                       className="text-gray-500 hover:text-white"
+                      aria-label="Close notifications"
                     >
                       <X size={18} />
                     </button>
@@ -351,7 +385,6 @@ export default function AdminLayout() {
 
                   {/* Notification List */}
                   <div className="max-h-[400px] overflow-y-auto">
-
                     {loadingNotifications ? (
                       <div className="py-10 text-center text-gray-500 text-sm">
                         Loading notifications...
@@ -359,7 +392,11 @@ export default function AdminLayout() {
                     ) : notifications.length === 0 ? (
                       <div className="py-12 flex flex-col items-center justify-center text-gray-500">
                         <Bell size={30} className="mb-3 opacity-40" />
-                        <p className="text-sm">No notifications yet</p>
+
+                        <p className="text-sm">
+                          No notifications yet
+                        </p>
+
                         <p className="text-xs mt-1">
                           New order alerts will appear here
                         </p>
@@ -372,17 +409,19 @@ export default function AdminLayout() {
                             handleNotificationClick(notification)
                           }
                           className={`group relative px-4 py-4 border-b border-white/5 cursor-pointer hover:bg-white/5 transition ${
-                            !notification.isRead ? "bg-[#d6bd91]/[0.06]" : ""
+                            !notification.isRead
+                              ? "bg-[#d6bd91]/[0.06]"
+                              : ""
                           }`}
                         >
                           <div className="flex gap-3">
 
+                            {/* Notification Icon */}
                             <div className="w-9 h-9 shrink-0 rounded-full bg-[#d6bd91]/10 flex items-center justify-center text-[#d6bd91]">
                               <ShoppingCart size={17} />
                             </div>
 
                             <div className="flex-1 min-w-0 pr-5">
-
                               <div className="flex items-center gap-2">
                                 <h4 className="text-sm font-semibold text-white truncate">
                                   {notification.title}
@@ -397,10 +436,12 @@ export default function AdminLayout() {
                                 {notification.message}
                               </p>
 
-                              {notification.order && (
+                              {notification.order?._id && (
                                 <p className="text-xs text-[#d6bd91] mt-2">
                                   Order: #
-                                  {notification.order._id.slice(-6).toUpperCase()}
+                                  {notification.order._id
+                                    .slice(-6)
+                                    .toUpperCase()}
                                 </p>
                               )}
 
@@ -410,7 +451,7 @@ export default function AdminLayout() {
                               </div>
                             </div>
 
-                            {/* Delete Button */}
+                            {/* Delete Notification */}
                             <button
                               onClick={(e) =>
                                 handleDeleteNotification(
@@ -423,12 +464,10 @@ export default function AdminLayout() {
                             >
                               <Trash2 size={15} />
                             </button>
-
                           </div>
                         </div>
                       ))
                     )}
-
                   </div>
 
                   {/* Dropdown Footer */}
@@ -445,7 +484,6 @@ export default function AdminLayout() {
                       </button>
                     </div>
                   )}
-
                 </div>
               )}
             </div>
@@ -458,14 +496,13 @@ export default function AdminLayout() {
             <span className="hidden sm:inline text-sm text-gray-300">
               Administrator
             </span>
-
           </div>
         </header>
 
+        {/* Admin Page Content */}
         <main className="p-5 md:p-8">
           <Outlet />
         </main>
-
       </div>
     </div>
   );
