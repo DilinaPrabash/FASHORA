@@ -1,0 +1,22 @@
+services:
+  backend:
+    build: ./server
+    container_name: fashora-backend-prod
+    env_file:
+      - ./server/.env
+    expose:
+      - "5000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_URL: /api
+    container_name: fashora-frontend-prod
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

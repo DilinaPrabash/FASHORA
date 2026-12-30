@@ -9,6 +9,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
 export default function Login() {
   const navigate = useNavigate();
 
@@ -38,7 +41,7 @@ export default function Login() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/login",
+        `${API_URL}/auth/login`,
         {
           method: "POST",
           headers: {
