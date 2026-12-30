@@ -1,7 +1,11 @@
+
 const express = require("express");
 const mongoose = require("mongoose");
 const dns = require("dns");
 const cors = require("cors");
+const helmet = require("helmet");
+
+require("dotenv").config();
 
 const authRoutes = require("./routes/authRoutes");
 const productRoutes = require("./routes/productRoutes");
@@ -15,20 +19,36 @@ const aiRoutes = require("./routes/aiRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const contactRoutes = require("./routes/contactRoutes");
 
-require("dotenv").config();
-
 // Use Google DNS for MongoDB SRV lookup
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const app = express();
 
+// Security headers
+app.use(helmet());
+
+// Allowed frontend origins
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:8080",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+// CORS configuration
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
   })
 );
 
-app.use(express.json());
+// JSON request body size limit
+app.use(express.json({ limit: "10kb" }));
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -48,6 +68,7 @@ app.get("/", (req, res) => {
   res.json({ message: "Welcome to FASHORA API!" });
 });
 
+// Start Server
 const PORT = process.env.PORT || 5000;
 
 mongoose
