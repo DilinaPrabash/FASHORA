@@ -1,22 +1,29 @@
+
+# Dependencies
 node_modules/
 client/node_modules/
 server/node_modules/
 
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
 
+# Build output
 dist/
 build/
 
+# Logs
 *.log
 npm-debug.log*
 
+# IDE settings
 .vscode/
 .idea/
 
+# OS files
 .DS_Store
 Thumbs.db
 
-node_modules/
-.env
+# Docker
+*.pid
